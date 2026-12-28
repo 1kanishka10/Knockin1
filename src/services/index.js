@@ -25,10 +25,12 @@ export {
 } from './visitors.js'
 export {
   createVisit,
+  getVisit,
   respondToVisit,
   markIn,
   markOut,
   listVisits,
   subscribeToVisit,
+  subscribeToVisits,
 } from './visits.js'
 export { savePushSubscription } from './push.js'

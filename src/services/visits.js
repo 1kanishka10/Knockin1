@@ -1,28 +1,194 @@
-import { MOCK_SOCIETY, MOCK_VISITS } from './mockData.js'
+import { supabase } from './supabaseClient.js'
+
+function requireSupabase() {
+  if (!supabase) {
+    throw new Error(
+      'Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local.',
+    )
+  }
+  return supabase
+}
+
+function formatVisitError(error, fallback) {
+  const message = error?.message || ''
+  if (message.includes('unexpected') || message.includes('visit_houses_status_check')) {
+    return 'Database does not support "Wasn\'t expecting this" yet. Run supabase/004_live_wire.sql in Supabase first.'
+  }
+  return message || fallback
+}
+
+function normalizeRequestedHouses(houses = []) {
+  const seen = new Set()
+  const normalized = []
+
+  for (const h of houses) {
+    const block = String(h?.block || '').trim().toUpperCase()
+    const flat = String(h?.flat || '').trim()
+    if (!block || !flat) continue
+    const key = `${block}::${flat.toLowerCase()}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    normalized.push({ block, flat })
+  }
+
+  return normalized
+}
+
+async function resolveHouseIds(client, societyId, requestedHouses) {
+  const { data: societyHouses, error } = await client
+    .from('houses')
+    .select('id, block, flat')
+    .eq('society_id', societyId)
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not look up society flats.'))
+  }
+
+  const lookup = new Map(
+    (societyHouses || []).map((h) => [
+      `${String(h.block).trim().toUpperCase()}::${String(h.flat).trim().toLowerCase()}`,
+      h,
+    ]),
+  )
+
+  const resolved = []
+  const missing = []
+
+  for (const req of requestedHouses) {
+    const match = lookup.get(`${req.block}::${req.flat.toLowerCase()}`)
+    if (match) {
+      resolved.push(match)
+    } else {
+      missing.push(`${req.block}-${req.flat}`)
+    }
+  }
+
+  if (missing.length > 0) {
+    throw new Error(
+      `Flat(s) not registered in this society yet: ${missing.join(', ')}. Ask the resident to join or the secretary to add the flat first.`,
+    )
+  }
+
+  return resolved
+}
+
+function mapVisitHouseRow(row, houseMap) {
+  const house = houseMap.get(row.house_id)
+  return {
+    houseId: row.house_id,
+    block: house?.block || '',
+    flat: house?.flat || '',
+    status: row.status,
+    respondedBy: row.responded_by ?? null,
+    respondedAt: row.responded_at ?? null,
+    note: row.note ?? null,
+    createdAt: row.created_at,
+  }
+}
+
+async function hydrateVisits(client, visitRows, { houseId = null } = {}) {
+  if (!visitRows || visitRows.length === 0) {
+    return []
+  }
+
+  const visitIds = visitRows.map((v) => v.id)
+  const { data: vhRows, error: vhError } = await client
+    .from('visit_houses')
+    .select('visit_id, house_id, status, responded_by, responded_at, note, created_at')
+    .in('visit_id', visitIds)
+    .order('created_at', { ascending: true })
+
+  if (vhError) {
+    throw new Error(formatVisitError(vhError, 'Could not load flat responses for visits.'))
+  }
+
+  const houseIds = [...new Set((vhRows || []).map((r) => r.house_id).filter(Boolean))]
+  let houseMap = new Map()
+  if (houseIds.length > 0) {
+    const { data: houseRows, error: houseError } = await client
+      .from('houses')
+      .select('id, block, flat')
+      .in('id', houseIds)
+
+    if (houseError) {
+      throw new Error(formatVisitError(houseError, 'Could not load flat details.'))
+    }
+    houseMap = new Map((houseRows || []).map((h) => [h.id, h]))
+  }
+
+  // Only guards/secretaries can read public.visitors; residents receive an empty set silently.
+  const generalVisitorIds = [
+    ...new Set(visitRows.filter((v) => v.visit_type === 'general' && v.visitor_id).map((v) => v.visitor_id)),
+  ]
+  const visitorOtpMap = new Map()
+  if (generalVisitorIds.length > 0) {
+    const { data: visitorRows } = await client
+      .from('visitors')
+      .select('id, otp_verified, otp_verified_at')
+      .in('id', generalVisitorIds)
+
+    if (Array.isArray(visitorRows)) {
+      for (const vr of visitorRows) {
+        visitorOtpMap.set(vr.id, {
+          otpVerified: Boolean(vr.otp_verified),
+          otpVerifiedAt: vr.otp_verified_at ?? null,
+        })
+      }
+    }
+  }
+
+  const housesByVisit = new Map()
+  for (const row of vhRows || []) {
+    const list = housesByVisit.get(row.visit_id) || []
+    list.push(mapVisitHouseRow(row, houseMap))
+    housesByVisit.set(row.visit_id, list)
+  }
+
+  const hydrated = visitRows.map((v) => {
+    const otpInfo = v.visitor_id ? visitorOtpMap.get(v.visitor_id) : null
+    return {
+      id: v.id,
+      societyId: v.society_id,
+      visitorId: v.visitor_id ?? null,
+      visitorName: v.visitor_name,
+      visitorPhone: v.visitor_phone || '',
+      visitorPhotoPath: v.visitor_photo_path ?? null,
+      purpose: v.purpose,
+      company: v.company ?? null,
+      vehicleNumber: v.vehicle_number ?? null,
+      visitType: v.visit_type,
+      houses: v.visit_type === 'general' ? [] : housesByVisit.get(v.id) || [],
+      gateStatus: v.gate_status,
+      createdByGuardId: v.created_by_guard_id,
+      createdAt: v.created_at,
+      inAt: v.in_at ?? null,
+      outAt: v.out_at ?? null,
+      rawTranscript: v.raw_transcript ?? null,
+      visitorOtpVerified: otpInfo ? otpInfo.otpVerified : null,
+      visitorOtpVerifiedAt: otpInfo ? otpInfo.otpVerifiedAt : null,
+    }
+  })
+
+  if (houseId) {
+    return hydrated.filter((v) => v.houses.some((h) => h.houseId === houseId))
+  }
+
+  return hydrated
+}
+
+const VISIT_SELECT =
+  'id, society_id, visitor_id, visitor_name, visitor_phone, visitor_photo_path, purpose, company, vehicle_number, visit_type, gate_status, created_by_guard_id, in_at, out_at, raw_transcript, created_at'
 
 /**
- * Create a new gate visit.
- * Supports multi-house visits (each house tracks its own approval status) OR
- * a "general" visit with no associated houses (houses is always []).
- *
- * @param {Object} input
- * @param {string} [input.societyId] - Society ID.
- * @param {string} [input.visitorId] - Existing visitor ID (if matched).
- * @param {string} input.visitorName - Visitor name.
- * @param {string} [input.visitorPhone=''] - Visitor phone.
- * @param {string} input.purpose - Visit purpose, e.g. "Delivery" or "Water Tanker".
- * @param {string | null} [input.company=null] - Organization or app name.
- * @param {string | null} [input.vehicleNumber=null] - Optional vehicle plate.
- * @param {'houses' | 'general'} [input.visitType='houses'] - Use 'general' for visits with no target houses.
- * @param {Array<{ houseId?: string, block: string, flat: string }>} [input.houses=[]] - Ignored (empty) when visitType is 'general'.
- * @param {string | null} [input.rawTranscript=null] - Original guard voice transcript.
- * @returns {Promise<{
- *   visit: import('./mockData.js').Visit
- * }>}
+ * Create a new gate visit in Supabase.
+ * - For 'houses' visits: verifies every requested flat exists in public.houses
+ *   before inserting, then inserts visit_houses rows (return-visit trigger auto-approves
+ *   only flats previously verified for that visitor).
+ * - For 'general' visits: creates no visit_houses rows.
  */
 export async function createVisit({
-  societyId = MOCK_SOCIETY.id,
-  visitorId = `vis_${Date.now()}`,
+  societyId,
+  visitorId,
   visitorName,
   visitorPhone = '',
   purpose,
@@ -31,161 +197,278 @@ export async function createVisit({
   visitType = 'houses',
   houses = [],
   rawTranscript = null,
+  visitorPhotoPath = null,
 }) {
-  const isGeneral = visitType === 'general' || houses.length === 0
+  const client = requireSupabase()
 
-  return {
-    visit: {
-      id: `visit_${Date.now()}`,
-      societyId,
-      visitorId,
-      visitorName: visitorName || 'Guest Visitor',
-      visitorPhone,
-      purpose: purpose || 'Visit',
-      company,
-      vehicleNumber,
-      visitType: isGeneral ? 'general' : 'houses',
-      houses: isGeneral
-        ? []
-        : houses.map((h) => ({
-            houseId: h.houseId || `h_${h.block.toLowerCase()}_${h.flat}`,
-            block: h.block,
-            flat: h.flat,
-            status: 'pending',
-            respondedBy: null,
-            respondedAt: null,
-            note: null,
-          })),
-      gateStatus: 'waiting',
-      createdByGuardId: 'usr_grd_001',
-      createdAt: new Date().toISOString(),
-      inAt: null,
-      outAt: null,
-      rawTranscript,
-    },
+  if (!societyId) throw new Error('Society ID is required to create a visit.')
+  if (!visitorId) throw new Error('Visitor must be saved before creating a visit.')
+
+  const cleanPurpose = String(purpose || '').trim()
+  if (!cleanPurpose) throw new Error('Visitor occupation / purpose is required.')
+
+  const isGeneral = visitType === 'general'
+  let resolvedHouses = []
+  if (!isGeneral) {
+    const normalized = normalizeRequestedHouses(houses)
+    if (normalized.length === 0) {
+      throw new Error('Select at least one block and flat, or choose General.')
+    }
+    resolvedHouses = await resolveHouseIds(client, societyId, normalized)
   }
+
+  const { data: authData, error: authError } = await client.auth.getUser()
+  if (authError || !authData?.user) {
+    throw new Error('You must be signed in as an on-shift guard to create a visit.')
+  }
+
+  const insertPayload = {
+    society_id: societyId,
+    visitor_id: visitorId,
+    visitor_name: String(visitorName || '').trim() || 'Visitor',
+    visitor_phone: String(visitorPhone || '').trim(),
+    purpose: cleanPurpose,
+    company: company ? String(company).trim() : null,
+    vehicle_number: vehicleNumber ? String(vehicleNumber).trim() : null,
+    visit_type: isGeneral ? 'general' : 'houses',
+    created_by_guard_id: authData.user.id,
+    raw_transcript: rawTranscript ? String(rawTranscript).trim() : null,
+  }
+  if (visitorPhotoPath) {
+    insertPayload.visitor_photo_path = visitorPhotoPath
+  }
+
+  const { data: visitRow, error: visitError } = await client
+    .from('visits')
+    .insert(insertPayload)
+    .select(VISIT_SELECT)
+    .single()
+
+  if (visitError) {
+    throw new Error(formatVisitError(visitError, 'Could not create visit.'))
+  }
+
+  if (!isGeneral && resolvedHouses.length > 0) {
+    const vhPayload = resolvedHouses.map((h) => ({
+      society_id: societyId,
+      visit_id: visitRow.id,
+      house_id: h.id,
+    }))
+
+    const { error: vhError } = await client.from('visit_houses').insert(vhPayload)
+    if (vhError) {
+      throw new Error(formatVisitError(vhError, 'Visit created, but could not send flat request(s).'))
+    }
+  }
+
+  const [hydrated] = await hydrateVisits(client, [visitRow])
+  return { visit: hydrated }
 }
 
 /**
- * Record a single house's approval or rejection for a visit.
- * Each house on a multi-house visit maintains its own independent status.
- *
- * @param {Object} input
- * @param {string} input.visitId - Visit identifier.
- * @param {string} input.houseId - House identifier belonging to the visit.
- * @param {'approved' | 'rejected'} input.status - Approval decision for this house.
- * @param {string | null} [input.note=null] - Optional resident instruction.
- * @returns {Promise<{
- *   visitId: string,
- *   house: import('./mockData.js').VisitHouse
- * }>}
+ * Fetch a single visit with its house statuses (scoped by RLS).
+ */
+export async function getVisit({ visitId }) {
+  const client = requireSupabase()
+  if (!visitId) throw new Error('Visit ID is required.')
+
+  const { data: visitRow, error } = await client
+    .from('visits')
+    .select(VISIT_SELECT)
+    .eq('id', visitId)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not load visit details.'))
+  }
+
+  if (!visitRow) {
+    return { visit: null }
+  }
+
+  const [hydrated] = await hydrateVisits(client, [visitRow])
+  return { visit: hydrated || null }
+}
+
+/**
+ * Record a single house's response via respond_to_visit RPC.
+ * Status may be 'approved' (Accept), 'rejected' (Decline), or 'unexpected' ("Wasn't expecting this").
  */
 export async function respondToVisit({ visitId, houseId, status, note = null }) {
-  return {
-    visitId,
-    house: {
-      houseId,
-      block: 'A',
-      flat: '302',
-      status,
-      respondedBy: 'usr_res_001',
-      respondedAt: new Date().toISOString(),
-      note,
-    },
+  const client = requireSupabase()
+  if (!visitId) throw new Error('Visit ID is required.')
+  if (!houseId) throw new Error('House ID is required.')
+  if (!['approved', 'rejected', 'unexpected'].includes(status)) {
+    throw new Error('Invalid response status.')
   }
+
+  const { data, error } = await client.rpc('respond_to_visit', {
+    p_visit_id: visitId,
+    p_house_id: houseId,
+    p_status: status,
+    p_note: note ? String(note).trim() : null,
+  })
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not submit your response.'))
+  }
+
+  return data
 }
 
 /**
  * Mark a visitor as entered at the gate.
- *
- * @param {Object} input
- * @param {string} input.visitId - Visit identifier.
- * @returns {Promise<{
- *   visitId: string,
- *   gateStatus: 'in',
- *   inAt: string
- * }>}
+ * Database enforces: at least one approved flat for 'houses', or otp_verified = true for 'general'.
  */
 export async function markIn({ visitId }) {
+  const client = requireSupabase()
+  if (!visitId) throw new Error('Visit ID is required.')
+
+  const { data, error } = await client
+    .from('visits')
+    .update({ gate_status: 'in' })
+    .eq('id', visitId)
+    .select('id, gate_status, in_at')
+    .single()
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not mark visitor IN.'))
+  }
+
   return {
-    visitId,
-    gateStatus: 'in',
-    inAt: new Date().toISOString(),
+    visitId: data.id,
+    gateStatus: data.gate_status,
+    inAt: data.in_at,
   }
 }
 
 /**
  * Mark a visitor as exited at the gate.
- *
- * @param {Object} input
- * @param {string} input.visitId - Visit identifier.
- * @returns {Promise<{
- *   visitId: string,
- *   gateStatus: 'out',
- *   outAt: string
- * }>}
  */
 export async function markOut({ visitId }) {
+  const client = requireSupabase()
+  if (!visitId) throw new Error('Visit ID is required.')
+
+  const { data, error } = await client
+    .from('visits')
+    .update({ gate_status: 'out' })
+    .eq('id', visitId)
+    .select('id, gate_status, out_at')
+    .single()
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not mark visitor OUT.'))
+  }
+
   return {
-    visitId,
-    gateStatus: 'out',
-    outAt: new Date().toISOString(),
+    visitId: data.id,
+    gateStatus: data.gate_status,
+    outAt: data.out_at,
   }
 }
 
 /**
- * List visits for a society, optionally filtered by house, type, or gate status.
- *
- * @param {Object} [input]
- * @param {string} [input.societyId] - Society identifier.
- * @param {string} [input.houseId] - Filter to visits targeting a specific house.
- * @param {'houses' | 'general'} [input.visitType] - Filter by visit type.
- * @param {'waiting' | 'in' | 'out'} [input.gateStatus] - Filter by physical gate status.
- * @returns {Promise<{
- *   visits: Array<import('./mockData.js').Visit>
- * }>}
+ * List visits scoped by RLS (guard sees society visits on shift; resident sees last 7 days
+ * for their flat and general visits).
  */
-export async function listVisits({ houseId, visitType, gateStatus } = {}) {
-  const visits = MOCK_VISITS.filter((visit) => {
-    if (visitType && visit.visitType !== visitType) return false
-    if (gateStatus && visit.gateStatus !== gateStatus) return false
-    if (houseId && !visit.houses.some((h) => h.houseId === houseId)) return false
-    return true
-  })
+export async function listVisits({ societyId, houseId = null, visitType = null, gateStatus = null } = {}) {
+  const client = requireSupabase()
+
+  let query = client
+    .from('visits')
+    .select(VISIT_SELECT)
+    .order('created_at', { ascending: false })
+    .limit(50)
+
+  if (societyId) {
+    query = query.eq('society_id', societyId)
+  }
+  if (visitType) {
+    query = query.eq('visit_type', visitType)
+  }
+  if (gateStatus) {
+    query = query.eq('gate_status', gateStatus)
+  }
+
+  const { data: visitRows, error } = await query
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not load visits.'))
+  }
+
+  const visits = await hydrateVisits(client, visitRows || [], { houseId })
+  return { visits }
+}
+
+/**
+ * Subscribe to real-time updates for a single visit (visits + visit_houses).
+ * Calls onUpdate with the freshly hydrated visit whenever either table changes.
+ */
+export function subscribeToVisit({ visitId, onUpdate }) {
+  const client = requireSupabase()
+  const channelName = `visit:${visitId}:${Math.random().toString(36).slice(2, 8)}`
+  let active = true
+
+  const refresh = () => {
+    if (!active || typeof onUpdate !== 'function') return
+    getVisit({ visitId })
+      .then(({ visit }) => {
+        if (active && visit) onUpdate(visit)
+      })
+      .catch(() => {
+        // Ignore transient refresh errors; next event or manual refresh will recover.
+      })
+  }
+
+  const channel = client
+    .channel(channelName)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'visits', filter: `id=eq.${visitId}` },
+      refresh,
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'visit_houses', filter: `visit_id=eq.${visitId}` },
+      refresh,
+    )
+    .subscribe()
 
   return {
-    visits: visits.map((v) => ({
-      ...v,
-      houses: v.houses.map((h) => ({ ...h })),
-    })),
+    visitId,
+    channel: channelName,
+    unsubscribe: () => {
+      active = false
+      client.removeChannel(channel)
+    },
   }
 }
 
 /**
- * Subscribe to real-time status updates for a single visit.
- * Returns a handle with an unsubscribe function.
- *
- * @param {Object} input
- * @param {string} input.visitId - Visit identifier to observe.
- * @param {(visit: import('./mockData.js').Visit) => void} [input.onUpdate] - Callback fired when the visit changes.
- * @returns {Promise<{
- *   visitId: string,
- *   channel: string,
- *   unsubscribe: () => void
- * }>}
+ * Subscribe to real-time updates for all visits visible in a society (guard/resident lists).
  */
-export async function subscribeToVisit({ visitId, onUpdate }) {
-  const matched = MOCK_VISITS.find((v) => v.id === visitId) || MOCK_VISITS[0]
-  if (typeof onUpdate === 'function' && matched) {
-    onUpdate({
-      ...matched,
-      houses: matched.houses.map((h) => ({ ...h })),
-    })
+export function subscribeToVisits({ societyId, onChange }) {
+  const client = requireSupabase()
+  const channelName = `visits:${societyId || 'all'}:${Math.random().toString(36).slice(2, 8)}`
+  let active = true
+
+  const notify = () => {
+    if (active && typeof onChange === 'function') {
+      onChange()
+    }
   }
 
+  const filter = societyId ? `society_id=eq.${societyId}` : undefined
+  const channel = client
+    .channel(channelName)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'visits', filter }, notify)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_houses', filter }, notify)
+    .subscribe()
+
   return {
-    visitId,
-    channel: `visit:${visitId}`,
-    unsubscribe: () => {},
+    channel: channelName,
+    unsubscribe: () => {
+      active = false
+      client.removeChannel(channel)
+    },
   }
 }

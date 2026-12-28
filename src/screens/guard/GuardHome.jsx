@@ -4,10 +4,15 @@ import LiveCamera from '../../components/LiveCamera.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import {
+  createVisit,
   getMyGuardShifts,
+  listVisits,
+  markIn,
+  markOut,
   markVisitorOtpVerified,
   parseVoice,
   saveVisitor,
+  subscribeToVisits,
   uploadVisitorPhoto,
 } from '../../services/index.js'
 import {
@@ -48,16 +53,90 @@ function formatDestination(visitType, houses) {
   return ''
 }
 
-function buildReadbackMessage({ name, phone, occupation, destination }) {
+function formatHouseStatusLabel(status) {
+  switch (status) {
+    case 'approved':
+      return 'Accepted'
+    case 'rejected':
+      return 'Declined'
+    case 'unexpected':
+      return "ALERT: Wasn't expecting this"
+    default:
+      return 'Waiting'
+  }
+}
+
+function getVisitDecisionSummary(visit) {
+  if (visit.visitType === 'general') {
+    return visit.visitorOtpVerified
+      ? { canMarkIn: true, note: 'OTP verified — ready for entry.' }
+      : { canMarkIn: false, note: 'OTP verification required before entry.' }
+  }
+
+  const houses = visit.houses || []
+  const anyApproved = houses.some((h) => h.status === 'approved')
+  const anyUnexpected = houses.some((h) => h.status === 'unexpected')
+  const allRespondedNo =
+    houses.length > 0 &&
+    houses.every((h) => h.status === 'rejected' || h.status === 'unexpected')
+
+  if (anyApproved) {
+    const acceptedFlats = houses
+      .filter((h) => h.status === 'approved')
+      .map((h) => `${h.block}-${h.flat}`)
+      .join(', ')
+    return {
+      canMarkIn: true,
+      note: anyUnexpected
+        ? `Accepted by ${acceptedFlats}. Note: another flat reported "Wasn't expecting this".`
+        : `Accepted by ${acceptedFlats} — ready for entry.`,
+    }
+  }
+
+  if (allRespondedNo) {
+    return {
+      canMarkIn: false,
+      note: anyUnexpected
+        ? 'No entry — flat(s) declined / reported "Wasn\'t expecting this".'
+        : 'All flats declined — no entry allowed.',
+    }
+  }
+
+  return {
+    canMarkIn: false,
+    note: anyUnexpected
+      ? 'Waiting for remaining flat(s). Alert: a flat reported "Wasn\'t expecting this".'
+      : 'Waiting for a resident to accept before marking IN.',
+  }
+}
+
+function buildReadbackMessage({ name, phone, occupation, destination, isGeneral }) {
   const spacedPhone = phone.replace(/\s+/g, '').split('').join(' ')
+  const otpPrompt = isGeneral
+    ? 'This is a general visit. Phone verification by OTP is required.'
+    : 'Do you want to verify the phone number by OTP?'
   return [
     'Please confirm these visitor details.',
     `Name: ${name}.`,
     `Phone: ${spacedPhone}.`,
     `Occupation: ${occupation}.`,
     `Destination: ${destination}.`,
-    'Do you want to verify the phone number by OTP?',
+    otpPrompt,
   ].join(' ')
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  try {
+    return new Date(value).toLocaleString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: 'short',
+    })
+  } catch {
+    return value
+  }
 }
 
 export default function GuardHome() {
@@ -66,6 +145,12 @@ export default function GuardHome() {
   const [shiftsLoading, setShiftsLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [shiftsError, setShiftsError] = useState(null)
+
+  // Live visits list
+  const [visits, setVisits] = useState([])
+  const [visitsLoading, setVisitsLoading] = useState(false)
+  const [visitsError, setVisitsError] = useState(null)
+  const [actionVisitId, setActionVisitId] = useState(null)
 
   // Entry workflow step: 'entry' | 'confirm' | 'otp' | 'saved'
   const [step, setStep] = useState('entry')
@@ -101,7 +186,7 @@ export default function GuardHome() {
   // Saved references so retries after a partial error never duplicate uploads or rows
   const [uploadedPhotoPath, setUploadedPhotoPath] = useState(null)
   const [savedVisitor, setSavedVisitor] = useState(null)
-  const [savedDestination, setSavedDestination] = useState('')
+  const [savedVisitId, setSavedVisitId] = useState(null)
 
   const recognitionRef = useRef(null)
   const otpRecognitionRef = useRef(null)
@@ -177,12 +262,76 @@ export default function GuardHome() {
     }
   }, [])
 
+  const userIsOnShift = Boolean(user?.isOnShift)
+  const userSocietyId = user?.societyId || null
+
+  const loadVisits = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!userIsOnShift || !userSocietyId) return
+      if (!silent) setVisitsLoading(true)
+      try {
+        const { visits: rows } = await listVisits({ societyId: userSocietyId })
+        if (mountedRef.current) {
+          setVisits(rows)
+          setVisitsError(null)
+        }
+      } catch (err) {
+        if (mountedRef.current) {
+          setVisitsError(err?.message || 'Could not load visits.')
+        }
+      } finally {
+        if (mountedRef.current && !silent) {
+          setVisitsLoading(false)
+        }
+      }
+    },
+    [userIsOnShift, userSocietyId],
+  )
+
+  useEffect(() => {
+    if (!userIsOnShift || !userSocietyId) return undefined
+
+    let cancelled = false
+    listVisits({ societyId: userSocietyId })
+      .then(({ visits: rows }) => {
+        if (!cancelled) {
+          setVisits(rows)
+          setVisitsError(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setVisitsError(err?.message || 'Could not load visits.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setVisitsLoading(false)
+        }
+      })
+
+    const subscription = subscribeToVisits({
+      societyId: userSocietyId,
+      onChange: () => {
+        if (!cancelled) {
+          loadVisits({ silent: true })
+        }
+      },
+    })
+
+    return () => {
+      cancelled = true
+      subscription.unsubscribe()
+    }
+  }, [userIsOnShift, userSocietyId, loadVisits])
+
   async function handleRefresh() {
     setRefreshing(true)
     setShiftsError(null)
     try {
       await refreshUser()
       await loadShifts()
+      await loadVisits({ silent: true })
     } catch (err) {
       setShiftsError(err?.message || 'Could not refresh status.')
     } finally {
@@ -370,6 +519,7 @@ export default function GuardHome() {
       phone: phone.trim(),
       occupation: occupation.trim(),
       destination: destinationLabel,
+      isGeneral: visitType === 'general',
     })
     setSpeaking(true)
     await speakText(message, 'en-IN')
@@ -479,7 +629,13 @@ export default function GuardHome() {
     }
   }
 
-  async function persistVisitor({ verifyOtp }) {
+  async function persistVisitorAndVisit({ verifyOtp }) {
+    const isGeneral = visitType === 'general'
+    if (isGeneral && !verifyOtp) {
+      setOtpError('OTP verification is compulsory for general visits.')
+      return
+    }
+
     setSaving(true)
     setFormError(null)
     setOtpError(null)
@@ -513,7 +669,7 @@ export default function GuardHome() {
         setSavedVisitor(visitor)
       }
 
-      if (verifyOtp) {
+      if (verifyOtp && !visitor.otpVerified) {
         const verified = await markVisitorOtpVerified({ visitorId: visitor.id })
         visitor = {
           ...visitor,
@@ -523,10 +679,23 @@ export default function GuardHome() {
         setSavedVisitor(visitor)
       }
 
-      setSavedDestination(formatDestination(visitType, houses))
+      const { visit } = await createVisit({
+        societyId,
+        visitorId: visitor.id,
+        visitorName: visitor.name,
+        visitorPhone: visitor.phone,
+        purpose: occupation.trim(),
+        visitType: isGeneral ? 'general' : 'houses',
+        houses: isGeneral ? [] : houses,
+        rawTranscript: transcript.trim() || null,
+        visitorPhotoPath: photoPath,
+      })
+
+      setSavedVisitId(visit.id)
+      setVisits((prev) => [visit, ...prev.filter((item) => item.id !== visit.id)])
       setStep('saved')
     } catch (err) {
-      const message = err?.message || 'Could not save visitor. Please try again.'
+      const message = err?.message || 'Could not save visitor or create visit. Please try again.'
       if (verifyOtp) {
         setOtpError(message)
       } else {
@@ -544,11 +713,39 @@ export default function GuardHome() {
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
       setOtpError(
-        `Incorrect OTP. Simulated OTP for testing is ${SIMULATED_OTP}. Try again or save as unverified.`,
+        `Incorrect OTP. Simulated OTP for testing is ${SIMULATED_OTP}. Try again${
+          visitType === 'general' ? '.' : ' or save as unverified.'
+        }`,
       )
       return
     }
-    persistVisitor({ verifyOtp: true })
+    persistVisitorAndVisit({ verifyOtp: true })
+  }
+
+  async function handleMarkIn(visitId) {
+    setActionVisitId(visitId)
+    setVisitsError(null)
+    try {
+      await markIn({ visitId })
+      await loadVisits({ silent: true })
+    } catch (err) {
+      setVisitsError(err?.message || 'Could not mark visitor IN.')
+    } finally {
+      if (mountedRef.current) setActionVisitId(null)
+    }
+  }
+
+  async function handleMarkOut(visitId) {
+    setActionVisitId(visitId)
+    setVisitsError(null)
+    try {
+      await markOut({ visitId })
+      await loadVisits({ silent: true })
+    } catch (err) {
+      setVisitsError(err?.message || 'Could not mark visitor OUT.')
+    } finally {
+      if (mountedRef.current) setActionVisitId(null)
+    }
   }
 
   function handleResetEntry() {
@@ -572,10 +769,65 @@ export default function GuardHome() {
     setFormError(null)
     setUploadedPhotoPath(null)
     setSavedVisitor(null)
-    setSavedDestination('')
+    setSavedVisitId(null)
   }
 
+  const isGeneralVisit = visitType === 'general'
   const destinationLabel = formatDestination(visitType, houses)
+  const latestCreatedVisit = savedVisitId
+    ? visits.find((v) => v.id === savedVisitId) || null
+    : null
+
+  function renderVisitControls(visit) {
+    const decision = getVisitDecisionSummary(visit)
+    const busy = actionVisitId === visit.id
+
+    return (
+      <div className="flex flex-col gap-1">
+        <p>
+          <strong>Gate status:</strong> {visit.gateStatus}
+          {visit.inAt ? ` (IN: ${formatDateTime(visit.inAt)})` : ''}
+          {visit.outAt ? ` (OUT: ${formatDateTime(visit.outAt)})` : ''}
+        </p>
+
+        {visit.visitType === 'houses' ? (
+          <ul className="flex flex-col gap-1">
+            {(visit.houses || []).map((house) => (
+              <li key={house.houseId}>
+                {house.block}-{house.flat}:{' '}
+                <strong>{formatHouseStatusLabel(house.status)}</strong>
+                {house.note ? ` — ${house.note}` : ''}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>
+            <strong>Type:</strong> General visit (OTP:{' '}
+            {visit.visitorOtpVerified ? 'Verified' : 'Not verified'})
+          </p>
+        )}
+
+        {visit.gateStatus === 'waiting' && (
+          <>
+            <p>{decision.note}</p>
+            <button
+              type="button"
+              onClick={() => handleMarkIn(visit.id)}
+              disabled={busy || !decision.canMarkIn}
+            >
+              {busy ? 'Updating...' : 'Mark IN'}
+            </button>
+          </>
+        )}
+
+        {visit.gateStatus === 'in' && (
+          <button type="button" onClick={() => handleMarkOut(visit.id)} disabled={busy}>
+            {busy ? 'Updating...' : 'Mark OUT'}
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <main className="p-4 flex flex-col gap-3">
@@ -624,7 +876,9 @@ export default function GuardHome() {
                   )}
                 </div>
 
-                {listening && <p>Listening... Speak name, phone, occupation, and flat(s) or general.</p>}
+                {listening && (
+                  <p>Listening... Speak name, phone, occupation, and flat(s) or general.</p>
+                )}
 
                 <label className="flex flex-col gap-1">
                   <span>Transcript</span>
@@ -693,7 +947,7 @@ export default function GuardHome() {
                       checked={visitType === 'general'}
                       onChange={() => setVisitType('general')}
                     />
-                    <span>General (society / common area)</span>
+                    <span>General (society / common area — OTP compulsory)</span>
                   </label>
 
                   {visitType === 'houses' && (
@@ -766,7 +1020,11 @@ export default function GuardHome() {
                 <strong>Destination:</strong> {destinationLabel}
               </p>
 
-              <p>Do you want to verify this phone number by OTP?</p>
+              {isGeneralVisit ? (
+                <p>General visit: no resident request is sent. OTP verification is compulsory.</p>
+              ) : (
+                <p>Do you want to verify this phone number by OTP?</p>
+              )}
 
               <div className="flex gap-2">
                 <button type="button" onClick={speakConfirmation} disabled={saving}>
@@ -798,15 +1056,17 @@ export default function GuardHome() {
                   }}
                   disabled={saving}
                 >
-                  Yes, verify OTP
+                  {isGeneralVisit ? 'Verify OTP (required)' : 'Yes, verify OTP'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => persistVisitor({ verifyOtp: false })}
-                  disabled={saving}
-                >
-                  {saving ? 'Saving...' : 'No, save as unverified'}
-                </button>
+                {!isGeneralVisit && (
+                  <button
+                    type="button"
+                    onClick={() => persistVisitorAndVisit({ verifyOtp: false })}
+                    disabled={saving}
+                  >
+                    {saving ? 'Saving & sending request...' : 'No, send request as unverified'}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -830,6 +1090,7 @@ export default function GuardHome() {
                 Phone: <strong>{phone.trim()}</strong>
               </p>
               <p>Simulated OTP: {SIMULATED_OTP}</p>
+              {isGeneralVisit && <p>OTP is compulsory for general visits.</p>}
 
               <div className="flex gap-2">
                 {otpListening ? (
@@ -862,17 +1123,19 @@ export default function GuardHome() {
                 {otpError && <p role="alert">{otpError}</p>}
 
                 <button type="submit" disabled={saving}>
-                  {saving ? 'Verifying & saving...' : 'Verify OTP & save'}
+                  {saving ? 'Verifying & saving...' : 'Verify OTP & create visit'}
                 </button>
               </form>
 
-              <button
-                type="button"
-                onClick={() => persistVisitor({ verifyOtp: false })}
-                disabled={saving}
-              >
-                Save as unverified instead
-              </button>
+              {!isGeneralVisit && (
+                <button
+                  type="button"
+                  onClick={() => persistVisitorAndVisit({ verifyOtp: false })}
+                  disabled={saving}
+                >
+                  Save as unverified instead
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -886,35 +1149,51 @@ export default function GuardHome() {
             </section>
           )}
 
-          {step === 'saved' && savedVisitor && (
+          {step === 'saved' && latestCreatedVisit && (
             <section className="border p-2 flex flex-col gap-2">
-              <h2>Visitor Saved</h2>
+              <h2>{latestCreatedVisit.visitType === 'general' ? 'General Visit Ready' : 'Visit Request Sent'}</h2>
               {photoPreviewUrl && (
                 <img src={photoPreviewUrl} alt="Saved visitor preview" className="w-40" />
               )}
               <p>
-                <strong>Name:</strong> {savedVisitor.name}
+                <strong>Name:</strong> {latestCreatedVisit.visitorName}
               </p>
               <p>
-                <strong>Phone:</strong> {savedVisitor.phone}
+                <strong>Phone:</strong> {latestCreatedVisit.visitorPhone}
               </p>
               <p>
-                <strong>Occupation:</strong> {savedVisitor.occupation || occupation.trim()}
+                <strong>Occupation:</strong> {latestCreatedVisit.purpose}
               </p>
-              <p>
-                <strong>Destination:</strong> {savedDestination}
-              </p>
-              <p>
-                <strong>OTP Verified:</strong> {savedVisitor.otpVerified ? 'Yes' : 'No (unverified)'}
-              </p>
-              <p>
-                <strong>Photo Path:</strong> {savedVisitor.photoUrl}
-              </p>
+              {renderVisitControls(latestCreatedVisit)}
               <button type="button" onClick={handleResetEntry}>
                 New visitor entry
               </button>
             </section>
           )}
+
+          <section className="flex flex-col gap-2">
+            <h2>Live Gate Visits</h2>
+            {visitsError && <p role="alert">{visitsError}</p>}
+            {visitsLoading ? (
+              <p>Loading visits...</p>
+            ) : visits.length === 0 ? (
+              <p>No visits recorded yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {visits.map((visit) => (
+                  <li key={visit.id} className="border p-2 flex flex-col gap-1">
+                    <p>
+                      <strong>{visit.visitorName}</strong> — {visit.purpose}
+                    </p>
+                    <p>
+                      Phone: {visit.visitorPhone} | {formatDateTime(visit.createdAt)}
+                    </p>
+                    {renderVisitControls(visit)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
           <nav className="flex flex-col gap-2">
             <Link to="/guard/visitor/vis_001">Visitor Profile</Link>
