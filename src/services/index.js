@@ -33,4 +33,9 @@ export {
   subscribeToVisit,
   subscribeToVisits,
 } from './visits.js'
-export { savePushSubscription } from './push.js'
+export {
+  isPushSupported,
+  savePushSubscription,
+  subscribeDeviceToPush,
+  sendVisitPush,
+} from './push.js'

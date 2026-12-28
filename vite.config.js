@@ -51,6 +51,11 @@ function localApiDevPlugin(mode) {
         'VITE_SUPABASE_ANON_KEY',
         'SUPABASE_URL',
         'SUPABASE_ANON_KEY',
+        'SUPABASE_SERVICE_ROLE_KEY',
+        'VITE_VAPID_PUBLIC_KEY',
+        'VAPID_PUBLIC_KEY',
+        'VAPID_PRIVATE_KEY',
+        'VAPID_SUBJECT',
       ]
       for (const key of serverKeys) {
         if (!process.env[key] && loaded[key]) {
@@ -58,9 +63,15 @@ function localApiDevPlugin(mode) {
         }
       }
 
+      const apiRoutes = {
+        '/api/parse-voice': '/api/parse-voice.js',
+        '/api/send-push': '/api/send-push.js',
+      }
+
       server.middlewares.use(async (req, res, next) => {
         const pathname = req.url ? req.url.split('?')[0] : ''
-        if (pathname !== '/api/parse-voice') {
+        const modulePath = apiRoutes[pathname]
+        if (!modulePath) {
           next()
           return
         }
@@ -74,10 +85,10 @@ function localApiDevPlugin(mode) {
         }
 
         try {
-          const mod = await server.ssrLoadModule('/api/parse-voice.js')
+          const mod = await server.ssrLoadModule(modulePath)
           await mod.default(req, wrappedRes)
         } catch (err) {
-          console.error('[local-api] /api/parse-voice error:', err)
+          console.error(`[local-api] ${pathname} error:`, err)
           if (!wrappedRes.headersSent) {
             wrappedRes.status(500).json({ error: err?.message || 'Local API handler error.' })
           }

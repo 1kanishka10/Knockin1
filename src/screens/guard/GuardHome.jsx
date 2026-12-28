@@ -12,6 +12,7 @@ import {
   markVisitorOtpVerified,
   parseVoice,
   saveVisitor,
+  sendVisitPush,
   subscribeToVisits,
   uploadVisitorPhoto,
 } from '../../services/index.js'
@@ -187,6 +188,7 @@ export default function GuardHome() {
   const [uploadedPhotoPath, setUploadedPhotoPath] = useState(null)
   const [savedVisitor, setSavedVisitor] = useState(null)
   const [savedVisitId, setSavedVisitId] = useState(null)
+  const [pushNotice, setPushNotice] = useState(null)
 
   const recognitionRef = useRef(null)
   const otpRecognitionRef = useRef(null)
@@ -693,7 +695,40 @@ export default function GuardHome() {
 
       setSavedVisitId(visit.id)
       setVisits((prev) => [visit, ...prev.filter((item) => item.id !== visit.id)])
+      setPushNotice(null)
       setStep('saved')
+
+      if (!isGeneral) {
+        sendVisitPush({ visitId: visit.id })
+          .then((pushRes) => {
+            if (!mountedRef.current) return
+            if (pushRes?.sent > 0) {
+              setPushNotice(
+                pushRes.failed > 0
+                  ? `Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
+                  : `Push alert sent to ${pushRes.sent} device(s).`,
+              )
+            } else if (pushRes?.failed > 0) {
+              setPushNotice(`Push alert failed for ${pushRes.failed} device(s). Check server logs.`)
+            } else if (pushRes?.skipped === 'no_subscriptions') {
+              setPushNotice('No resident devices have notifications enabled yet.')
+            } else if (pushRes?.skipped === 'no_residents') {
+              setPushNotice('No approved residents are linked to the selected flat(s).')
+            } else if (pushRes?.skipped === 'no_pending_houses') {
+              setPushNotice('No pending flat requests needed a push alert.')
+            } else if (pushRes?.removed > 0) {
+              setPushNotice(
+                'Saved resident device subscriptions expired and were removed. Ask the resident to re-enable notifications.',
+              )
+            }
+          })
+          .catch((pushErr) => {
+            if (!mountedRef.current) return
+            setPushNotice(
+              `Visit saved, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
+            )
+          })
+      }
     } catch (err) {
       const message = err?.message || 'Could not save visitor or create visit. Please try again.'
       if (verifyOtp) {
@@ -770,6 +805,7 @@ export default function GuardHome() {
     setUploadedPhotoPath(null)
     setSavedVisitor(null)
     setSavedVisitId(null)
+    setPushNotice(null)
   }
 
   const isGeneralVisit = visitType === 'general'
@@ -1165,6 +1201,7 @@ export default function GuardHome() {
                 <strong>Occupation:</strong> {latestCreatedVisit.purpose}
               </p>
               {renderVisitControls(latestCreatedVisit)}
+              {pushNotice && <p>{pushNotice}</p>}
               <button type="button" onClick={handleResetEntry}>
                 New visitor entry
               </button>

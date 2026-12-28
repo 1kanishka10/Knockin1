@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
-import { listVisits, subscribeToVisits } from '../../services/index.js'
+import {
+  isPushSupported,
+  listVisits,
+  subscribeDeviceToPush,
+  subscribeToVisits,
+} from '../../services/index.js'
 
 function formatHouseStatus(status) {
   switch (status) {
@@ -36,6 +41,13 @@ export default function ResidentHome() {
   const [visits, setVisits] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [pushSupported] = useState(() => isPushSupported())
+  const [pushPermission, setPushPermission] = useState(() =>
+    isPushSupported() ? Notification.permission : 'unsupported',
+  )
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushStatus, setPushStatus] = useState(null)
+  const [pushError, setPushError] = useState(null)
 
   const userSocietyId = user?.societyId || null
   const userHouseId = user?.houseId || null
@@ -103,11 +115,56 @@ export default function ResidentHome() {
     }
   }, [userSocietyId, userHouseId, loadVisits])
 
+  async function handleEnableNotifications() {
+    if (!user?.id) return
+    setPushBusy(true)
+    setPushError(null)
+    setPushStatus(null)
+    try {
+      await subscribeDeviceToPush({ userId: user.id })
+      setPushPermission(Notification.permission)
+      setPushStatus('Notifications enabled on this device.')
+    } catch (err) {
+      if (pushSupported) {
+        setPushPermission(Notification.permission)
+      }
+      setPushError(err?.message || 'Could not enable notifications.')
+    } finally {
+      setPushBusy(false)
+    }
+  }
+
   return (
     <main className="p-4 flex flex-col gap-3">
       <h1>resident/ResidentHome</h1>
       {user?.societyName && <p>Society: {user.societyName}</p>}
       {user?.flatLabel && <p>Flat: {user.flatLabel}</p>}
+
+      <section className="border p-2 flex flex-col gap-2">
+        <h2>Gate Alerts (Push Notifications)</h2>
+        {!pushSupported ? (
+          <p>Web Push notifications are not supported in this browser.</p>
+        ) : (
+          <>
+            <p>
+              Permission: <strong>{pushPermission}</strong>
+            </p>
+            <button
+              type="button"
+              onClick={handleEnableNotifications}
+              disabled={pushBusy}
+            >
+              {pushBusy
+                ? 'Enabling...'
+                : pushPermission === 'granted'
+                  ? 'Refresh notification subscription'
+                  : 'Enable notifications'}
+            </button>
+          </>
+        )}
+        {pushStatus && <p>{pushStatus}</p>}
+        {pushError && <p role="alert">{pushError}</p>}
+      </section>
 
       <section className="flex flex-col gap-2">
         <h2>Visit Requests (Last 7 Days)</h2>

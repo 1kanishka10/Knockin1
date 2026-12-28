@@ -9,34 +9,63 @@ clientsClaim()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
 
-// Push notification listener stub (real payload handling & click routing added later).
+// Display incoming Web Push gate-entry alerts even when the app is closed.
 self.addEventListener('push', (event) => {
-  if (!event.data) return
+  let payload = {
+    title: 'GateVaani',
+    body: 'New gate entry request.',
+    data: { url: '/resident' },
+  }
 
-  let payload = { title: 'GateVaani', body: 'New gate entry notification.' }
-  try {
-    payload = { ...payload, ...event.data.json() }
-  } catch {
-    payload.body = event.data.text()
+  if (event.data) {
+    try {
+      const parsed = event.data.json()
+      payload = {
+        ...payload,
+        ...parsed,
+        title: parsed?.title || payload.title,
+        body: parsed?.body || payload.body,
+        data: { ...payload.data, ...(parsed?.data || {}) },
+      }
+    } catch {
+      const text = event.data.text()
+      if (text) payload.body = text
+    }
   }
 
   event.waitUntil(
     self.registration.showNotification(payload.title, {
       body: payload.body,
-      data: payload.data || {},
+      tag: payload.data?.visitId ? `visit-${payload.data.visitId}` : undefined,
+      renotify: Boolean(payload.data?.visitId),
+      requireInteraction: true,
+      data: payload.data,
     }),
   )
 })
 
+// Focus an open GateVaani tab and navigate to the visit request, or open a new window.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const targetUrl = event.notification.data?.url || '/'
+  const rawUrl = event.notification.data?.url || '/resident'
+  const targetUrl = new URL(rawUrl, self.location.origin).href
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) {
-          client.navigate(targetUrl)
+        let sameOrigin
+        try {
+          sameOrigin = new URL(client.url).origin === self.location.origin
+        } catch {
+          sameOrigin = false
+        }
+        if (sameOrigin && 'focus' in client) {
+          if ('navigate' in client) {
+            return client.navigate(targetUrl).then(
+              () => client.focus(),
+              () => client.focus(),
+            )
+          }
           return client.focus()
         }
       }

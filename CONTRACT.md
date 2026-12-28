@@ -51,7 +51,7 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 | `secretary/GuardShifts` | `src/screens/secretary/GuardShifts.jsx` | `/secretary/guard-shifts` | Approved `secretary`. Copy/WhatsApp share code, appoint approved member as guard (`morning`/`evening`/`night`), list/remove shifts. |
 | `guard/GuardHome` | `src/screens/guard/GuardHome.jsx` | `/guard` | Approved `guard`. Off shift: `"You are off shift"` + own shift times. On shift: Part 4 voice entry + Part 5 live wire (compulsory OTP for `general` visits, real `createVisit`, live visits list with per-flat statuses, `"Wasn't expecting this"` alert, `Mark IN` / `Mark OUT`). |
 | `guard/VisitorProfile` | `src/screens/guard/VisitorProfile.jsx` | `/guard/visitor`, `/guard/visitor/:visitorId` | Approved `guard`. Placeholder. |
-| `resident/ResidentHome` | `src/screens/resident/ResidentHome.jsx` | `/resident` | Approved `resident`. Live list of the resident's flat visits (last 7 days via RLS) linking to `/resident/visit/:visitId`. |
+| `resident/ResidentHome` | `src/screens/resident/ResidentHome.jsx` | `/resident` | Approved `resident`. Live list of the resident's flat visits (last 7 days via RLS) linking to `/resident/visit/:visitId`, plus **Enable notifications** Web Push toggle. |
 | `resident/VisitRequest` | `src/screens/resident/VisitRequest.jsx` | `/resident/visit`, `/resident/visit/:visitId` | Approved `resident`. Visitor photo (`getSignedPhotoUrl`), details, live status, **Accept** / **Decline** / **Wasn't expecting this**, and **Call guard** (`tel:` link via `getOnShiftGuards`). |
 
 ---
@@ -61,6 +61,7 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 | Method | Path | File | Purpose |
 | --- | --- | --- | --- |
 | `POST` | `/api/parse-voice` | `api/parse-voice.js` | Authenticated (on-shift guard Bearer token verified via Supabase Auth + `is_guard_on_shift` RPC). Calls Gemini (`GEMINI_API_KEY` + `GEMINI_MODEL`, default `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`) and returns Roman-script `{ name, phone, occupation, visitType, houses }` without inventing missing values. Works in `npm run dev` via Vite middleware (`vite.config.js`). |
+| `POST` | `/api/send-push` | `api/send-push.js` | Authenticated (on-shift guard Bearer token for the visit's society). Uses server-only `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT` (`web-push`) to notify approved residents of pending flats linked to the visit; deletes stale `404`/`410` subscriptions. Works in `npm run dev` via Vite middleware. |
 
 ---
 
@@ -123,8 +124,14 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 | `subscribeToVisit` | `{ visitId, onUpdate }` | `{ visitId, channel, unsubscribe }` | Supabase Realtime listener on `visits` and `visit_houses` for one visit. |
 | `subscribeToVisits` | `{ societyId?, onChange }` | `{ channel, unsubscribe }` | Supabase Realtime listener on `visits` and `visit_houses` for lists. |
 
-### Push (`src/services/push.js`) — **Dummy**
-- `savePushSubscription`
+### Push (`src/services/push.js`) — **Live Supabase + Serverless (`/api/send-push`)**
+
+| Function | Input | Output | Notes |
+| --- | --- | --- | --- |
+| `isPushSupported` | `()` | `boolean` | Checks `serviceWorker`, `PushManager`, and `Notification`. |
+| `savePushSubscription` | `{ userId, subscription, deviceLabel? }` | `{ saved, subscriptionId, endpoint, deviceLabel, savedAt }` | Upserts into `public.push_subscriptions` on `(user_id, endpoint)`. |
+| `subscribeDeviceToPush` | `{ userId, deviceLabel? }` | `{ saved, subscriptionId, endpoint, deviceLabel, savedAt }` | Requests notification permission, subscribes via `VITE_VAPID_PUBLIC_KEY`, and saves to Supabase. |
+| `sendVisitPush` | `{ visitId }` | `{ sent, failed, removed, totalSubscriptions, skipped? }` | Sends caller's Supabase Bearer token to `POST /api/send-push`. |
 
 ---
 
@@ -136,3 +143,6 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 - `VITE_SHOW_ROLE_SWITCHER` — Legacy flag (role switcher removed).
 - `GEMINI_API_KEY` — **Server-side only**. Never prefix with `VITE_` and never reference in `src/`.
 - `GEMINI_MODEL` — **Server-side only**. Gemini Flash model identifier (defaults to `gemini-3.5-flash-lite`; falls back once to `gemini-3.1-flash-lite`).
+- `SUPABASE_SERVICE_ROLE_KEY` — **Server-side only** (used inside `/api/send-push.js` to look up target residents' push subscriptions). Never prefix with `VITE_` or commit.
+- `VAPID_PRIVATE_KEY` — **Server-side only** (used inside `/api/send-push.js` with `web-push`). Never prefix with `VITE_` or commit.
+- `VAPID_SUBJECT` — **Server-side only** (e.g. `mailto:you@example.com`). Never prefix with `VITE_` or commit.
