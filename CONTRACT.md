@@ -9,15 +9,17 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 ## Core Rules
 
 1. **Service boundary**: All backend/realtime/AI/push/storage access goes through `src/services/`. `src/services/supabaseClient.js` is internal to the services layer.
-2. **Gemini API key security**: `GEMINI_API_KEY` has no `VITE_` prefix and is read exclusively inside serverless functions under `/api/` (stub: `api/parse-voice.js`).
+2. **Gemini API key security**: `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-3.8-flash`) have no `VITE_` prefix and are read exclusively inside serverless functions under `/api/` (`api/parse-voice.js`). Under `npm run dev`, Vite middleware in `vite.config.js` loads `.env.local` server-side and routes `/api/parse-voice` to the same handler.
 3. **Onboarding & roles (`supabase/002_workflow.sql`)**:
    - Everyone joins as a `resident` with `block`/`flat`, case-insensitive society name + join code, display name, live camera photo (`members/<userId>/...`), and optional `residents_count`.
    - Creators verify phone OTP on `/login`, enter their name on `/create-society`, and become the approved `secretary`.
    - Secretaries promote approved non-secretary members to `guard` via `appoint_guard` RPC with a daily repeating shift: `morning` (`06:00–14:00`), `evening` (`14:00–22:00`), or `night` (`22:00–06:00`) in `Asia/Kolkata`. Old shifts for that guard are replaced.
 4. **Private storage bucket `photos`**:
    - Member photos: `members/<user_id>/<filename>` (own photo; secretary sees members/applicants in their society).
-   - Visitor photos: `visitors/<society_id>/<filename>` (on-shift guard uploads & sees; resident sees only photos of visitors to their own house within the last 7 days).
-5. **Visits & verification rules (database-enforced)**:
+   - Visitor photos: `visitors/<society_id>/<filename>` (on-shift guard uploads with `upsert: false`, no overwrite, and sees; resident sees only photos of visitors to their own house within the last 7 days).
+   - Shared `LiveCamera` component (`src/components/LiveCamera.jsx`) stops all media tracks immediately after capture, on cancel, on `pagehide`, and on unmount (including if the user leaves before `getUserMedia` resolves).
+5. **Visits & verification rules (database-enforced, `002_workflow.sql` + `003_voice.sql`)**:
+   - `supabase/003_voice.sql` adds nullable `visitors.occupation` and grants column-level `INSERT`/`UPDATE` on `occupation` to `authenticated` (keeping `otp_verified*` locked down).
    - New visits require both `visitor_id` and `visitor_photo_path`.
    - `visitors.otp_verified` is changeable only via `mark_visitor_otp_verified` RPC (on-shift guard only) and resets automatically when `phone` changes.
    - `visitor_house_verifications` is written only by the database when a resident approves in `respond_to_visit`.
@@ -46,7 +48,7 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 | `PendingApproval` | `src/screens/PendingApproval.jsx` | `/pending-approval` | `pending` or `rejected`. Does not read `societies`. |
 | `secretary/JoinRequests` | `src/screens/secretary/JoinRequests.jsx` | `/secretary/join-requests` | Approved `secretary`. Copy/WhatsApp share code, member photos, approve/reject requests. |
 | `secretary/GuardShifts` | `src/screens/secretary/GuardShifts.jsx` | `/secretary/guard-shifts` | Approved `secretary`. Copy/WhatsApp share code, appoint approved member as guard (`morning`/`evening`/`night`), list/remove shifts. |
-| `guard/GuardHome` | `src/screens/guard/GuardHome.jsx` | `/guard` | Approved `guard`. Shows `"You are off shift"` + own shift times when off shift. |
+| `guard/GuardHome` | `src/screens/guard/GuardHome.jsx` | `/guard` | Approved `guard`. When off shift, shows `"You are off shift"` + own shift times. When on shift, provides Part 4 voice entry (Web Speech API mic in Hindi/English/mix, transcript, Gemini parse in Roman script, editable fields, compulsory live photo, SpeechSynthesis read-back, simulated OTP `123456` by voice or typing → `mark_visitor_otp_verified`, or save as unverified). |
 | `guard/VisitorProfile` | `src/screens/guard/VisitorProfile.jsx` | `/guard/visitor`, `/guard/visitor/:visitorId` | Approved `guard`. Placeholder. |
 | `resident/ResidentHome` | `src/screens/resident/ResidentHome.jsx` | `/resident` | Approved `resident`. Placeholder. |
 | `resident/VisitRequest` | `src/screens/resident/VisitRequest.jsx` | `/resident/visit`, `/resident/visit/:visitId` | Approved `resident`. Placeholder. |
@@ -57,7 +59,7 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 
 | Method | Path | File | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/parse-voice` | `api/parse-voice.js` | Stub serverless endpoint for Gemini-powered voice parsing (`process.env.GEMINI_API_KEY` server-only). |
+| `POST` | `/api/parse-voice` | `api/parse-voice.js` | Authenticated (on-shift guard Bearer token verified via Supabase Auth + `is_guard_on_shift` RPC). Calls Gemini (`GEMINI_API_KEY` + `GEMINI_MODEL`, default `gemini-3.8-flash`) and returns Roman-script `{ name, phone, occupation, visitType, houses }` without inventing missing values. Works in `npm run dev` via Vite middleware (`vite.config.js`). |
 
 ---
 
@@ -91,11 +93,21 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 | `getMyGuardShifts` | `()` | `{ shifts: GuardShift[] }` | Signed-in guard's own shifts (works off shift). |
 | `getOnShiftGuards` | `{ societyId }` | `{ guards: Array<{ guardUserId, name, phone, gateName, shiftStartTime, shiftEndTime }> }` | Calls `get_on_shift_guards` RPC (resident/staff access). |
 
-### Voice (`src/services/voice.js`) — **Dummy**
-- `parseVoice`
+### Voice (`src/services/voice.js`) — **Live Serverless (`/api/parse-voice`)**
 
-### Visitors (`src/services/visitors.js`) — **Dummy**
-- `findVisitor`, `saveVisitor`, `removeVisitor`
+| Function | Input | Output | Notes |
+| --- | --- | --- | --- |
+| `parseVoice` | `{ transcript, language?, societyId? }` | `{ rawTranscript, language, model, name, phone, occupation, visitType, houses }` | Sends caller's Supabase Bearer token to `POST /api/parse-voice`. Returns Roman-script values; missing fields are `null` / `[]` (never invented). Maps 429 to readable Gemini limit error. |
+
+### Visitors (`src/services/visitors.js`) — **Mixed (`uploadVisitorPhoto`, `saveVisitor`, `markVisitorOtpVerified` Live Supabase)**
+
+| Function | Input | Output | Notes |
+| --- | --- | --- | --- |
+| `uploadVisitorPhoto` | `{ societyId, file: Blob \| File }` | `{ path: string }` | Uploads to private `photos` bucket at `visitors/<societyId>/visitor-<ts>-<uuid>.<ext>` with `upsert: false` (no overwrite). |
+| `saveVisitor` | `{ id?, societyId, name, phone, occupation?, purpose?, company?, vehicleNumber?, photoUrl?, isFrequent? }` | `{ visitor }` | Live insert/update on `public.visitors` (requires `supabase/003_voice.sql` for `occupation`). Never writes `otp_verified*`. |
+| `markVisitorOtpVerified` | `{ visitorId }` | `{ visitorId, otpVerified, otpVerifiedAt }` | Calls `mark_visitor_otp_verified` RPC (on-shift guard only). |
+| `findVisitor` | `{ query? }` | `{ visitors }` | **Dummy** |
+| `removeVisitor` | `{ visitorId }` | `{ removed, visitorId }` | **Dummy** |
 
 ### Visits (`src/services/visits.js`) — **Dummy**
 - `createVisit`, `respondToVisit`, `markIn`, `markOut`, `listVisits`, `subscribeToVisit`
@@ -112,3 +124,4 @@ Screens must **only** call functions exported from `src/services/` (or `AuthCont
 - `VITE_VAPID_PUBLIC_KEY` — Web Push VAPID public key (public, client-side).
 - `VITE_SHOW_ROLE_SWITCHER` — Legacy flag (role switcher removed).
 - `GEMINI_API_KEY` — **Server-side only**. Never prefix with `VITE_` and never reference in `src/`.
+- `GEMINI_MODEL` — **Server-side only**. Gemini Flash model identifier (defaults to `gemini-3.8-flash`).

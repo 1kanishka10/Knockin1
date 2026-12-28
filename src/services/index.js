@@ -16,7 +16,13 @@ export {
   getOnShiftGuards,
 } from './society.js'
 export { parseVoice } from './voice.js'
-export { findVisitor, saveVisitor, removeVisitor } from './visitors.js'
+export {
+  findVisitor,
+  uploadVisitorPhoto,
+  saveVisitor,
+  markVisitorOtpVerified,
+  removeVisitor,
+} from './visitors.js'
 export {
   createVisit,
   respondToVisit,

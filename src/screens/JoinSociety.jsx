@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import LiveCamera from '../components/LiveCamera.jsx'
 import SignOutButton from '../components/SignOutButton.jsx'
 import { useAuth } from '../context/authHelpers.js'
 import { joinSociety, uploadMemberPhoto } from '../services/index.js'
@@ -15,92 +16,25 @@ export default function JoinSociety() {
   const [flat, setFlat] = useState('')
   const [residentsCount, setResidentsCount] = useState('')
 
-  const [cameraOpen, setCameraOpen] = useState(false)
-  const [cameraError, setCameraError] = useState(null)
   const [photoBlob, setPhotoBlob] = useState(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState(null)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  const videoRef = useRef(null)
-  const streamRef = useRef(null)
-
   const isReapply = user?.membershipStatus === 'rejected'
-
-  function stopCamera() {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop())
-      streamRef.current = null
-    }
-    setCameraOpen(false)
-  }
 
   useEffect(() => {
     return () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop())
-      }
       if (photoPreviewUrl) {
         URL.revokeObjectURL(photoPreviewUrl)
       }
     }
   }, [photoPreviewUrl])
 
-  useEffect(() => {
-    if (cameraOpen && videoRef.current && streamRef.current) {
-      videoRef.current.srcObject = streamRef.current
-    }
-  }, [cameraOpen])
-
-  async function handleOpenCamera() {
-    setCameraError(null)
-    setError(null)
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Live camera is not supported in this browser.')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
-        audio: false,
-      })
-      streamRef.current = stream
-      setCameraOpen(true)
-    } catch (err) {
-      setCameraError(err?.message || 'Camera permission denied. Allow camera access to continue.')
-    }
-  }
-
-  function handleCapturePhoto() {
-    const video = videoRef.current
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError('Camera is not ready yet. Please try again.')
-      return
-    }
-
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          setCameraError('Could not capture photo. Please try again.')
-          return
-        }
-        if (photoPreviewUrl) {
-          URL.revokeObjectURL(photoPreviewUrl)
-        }
-        setPhotoBlob(blob)
-        setPhotoPreviewUrl(URL.createObjectURL(blob))
-        stopCamera()
-      },
-      'image/jpeg',
-      0.85,
-    )
+  function handlePhotoCapture(blob) {
+    setPhotoBlob(blob)
+    setPhotoPreviewUrl(URL.createObjectURL(blob))
   }
 
   async function handleSubmit(event) {
@@ -203,39 +137,14 @@ export default function JoinSociety() {
           />
         </label>
 
-        <section className="border p-2 flex flex-col gap-2">
-          <span>Live camera photo (required)</span>
-          {cameraOpen && (
-            <div className="flex flex-col gap-2">
-              <video ref={videoRef} autoPlay playsInline muted className="w-full max-w-xs" />
-              <div className="flex gap-2">
-                <button type="button" onClick={handleCapturePhoto} disabled={loading}>
-                  Capture photo
-                </button>
-                <button type="button" onClick={stopCamera} disabled={loading}>
-                  Cancel camera
-                </button>
-              </div>
-            </div>
-          )}
-
-          {!cameraOpen && photoPreviewUrl && (
-            <div className="flex flex-col gap-2">
-              <img src={photoPreviewUrl} alt="Captured selfie preview" className="w-40" />
-              <button type="button" onClick={handleOpenCamera} disabled={loading}>
-                Retake photo
-              </button>
-            </div>
-          )}
-
-          {!cameraOpen && !photoPreviewUrl && (
-            <button type="button" onClick={handleOpenCamera} disabled={loading}>
-              Open live camera
-            </button>
-          )}
-
-          {cameraError && <p role="alert">{cameraError}</p>}
-        </section>
+        <LiveCamera
+          label="Live camera photo (required)"
+          facingMode="user"
+          alt="Captured selfie preview"
+          disabled={loading}
+          onCapture={handlePhotoCapture}
+          previewUrl={photoPreviewUrl}
+        />
 
         <button type="submit" disabled={loading}>
           {loading ? 'Uploading & submitting...' : isReapply ? 'Apply Again' : 'Submit Join Request'}
