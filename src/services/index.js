@@ -1,10 +1,19 @@
-export { sendOtp, verifyOtp, getCurrentUser } from './auth.js'
+export { sendOtp, verifyOtp, getCurrentUser, signOut } from './auth.js'
 export {
+  uploadMemberPhoto,
+  getSignedPhotoUrl,
   createSociety,
   joinSociety,
   listJoinRequests,
   respondToJoin,
+  listApprovedMembers,
+  appointGuard,
+  listApprovedGuards,
   assignGuard,
+  listGuardShifts,
+  removeGuardShift,
+  getMyGuardShifts,
+  getOnShiftGuards,
 } from './society.js'
 export { parseVoice } from './voice.js'
 export { findVisitor, saveVisitor, removeVisitor } from './visitors.js'
@@ -17,4 +26,3 @@ export {
   subscribeToVisit,
 } from './visits.js'
 export { savePushSubscription } from './push.js'
-export { setStoredDemoRole, getStoredDemoRole } from './mockData.js'

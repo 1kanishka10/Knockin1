@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import SignOutButton from '../../components/SignOutButton.jsx'
 
 export default function VisitRequest() {
   return (
@@ -7,6 +8,7 @@ export default function VisitRequest() {
       <nav className="flex flex-col gap-2">
         <Link to="/resident">Back to Resident Home</Link>
       </nav>
+      <SignOutButton />
     </main>
   )
 }

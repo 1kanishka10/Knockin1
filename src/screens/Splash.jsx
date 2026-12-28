@@ -1,15 +1,29 @@
-import { Link } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
+import { getDefaultRouteForUser, useAuth } from '../context/authHelpers.js'
 
 export default function Splash() {
-  return (
-    <main className="p-4 flex flex-col gap-3">
-      <h1>Splash</h1>
-      <nav className="flex flex-col gap-2">
-        <Link to="/create-or-join">Create or Join Society</Link>
-        <Link to="/secretary/join-requests">Secretary Home (Join Requests)</Link>
-        <Link to="/guard">Guard Home</Link>
-        <Link to="/resident">Resident Home</Link>
-      </nav>
-    </main>
-  )
+  const { user, loading, error, refreshUser } = useAuth()
+
+  if (loading) {
+    return (
+      <main className="p-4">
+        <h1>GateVaani</h1>
+        <p>Loading...</p>
+      </main>
+    )
+  }
+
+  if (error) {
+    return (
+      <main className="p-4 flex flex-col gap-3">
+        <h1>GateVaani</h1>
+        <p role="alert">{error}</p>
+        <button type="button" onClick={refreshUser}>
+          Retry
+        </button>
+      </main>
+    )
+  }
+
+  return <Navigate to={getDefaultRouteForUser(user)} replace />
 }
