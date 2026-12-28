@@ -33,15 +33,19 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  event.waitUntil(
-    self.registration.showNotification(payload.title, {
-      body: payload.body,
-      tag: payload.data?.visitId ? `visit-${payload.data.visitId}` : undefined,
-      renotify: Boolean(payload.data?.visitId),
-      requireInteraction: true,
-      data: payload.data,
-    }),
-  )
+  const eventType = payload.data?.event || 'request'
+  const options = {
+    body: payload.body,
+    tag: payload.data?.visitId ? `visit-${payload.data.visitId}-${eventType}` : undefined,
+    renotify: Boolean(payload.data?.visitId),
+    requireInteraction: eventType === 'request',
+    data: payload.data,
+  }
+  if (payload.image) {
+    options.image = payload.image
+  }
+
+  event.waitUntil(self.registration.showNotification(payload.title, options))
 })
 
 // Focus an open GateVaani tab and navigate to the visit request, or open a new window.

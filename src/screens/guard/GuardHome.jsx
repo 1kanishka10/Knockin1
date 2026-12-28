@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import LiveCamera from '../../components/LiveCamera.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
+import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import {
   createVisit,
+  findVisitor,
   getMyGuardShifts,
   listVisits,
+  listVisitTargetResidents,
   markIn,
   markOut,
   markVisitorOtpVerified,
@@ -16,6 +19,7 @@ import {
   subscribeToVisits,
   uploadVisitorPhoto,
 } from '../../services/index.js'
+import { getVisitorBadge, isReturnVisit } from '../../utils/visitorStatus.js'
 import {
   extractDigitsFromSpeech,
   getSpeechErrorMessage,
@@ -140,7 +144,57 @@ function formatDateTime(value) {
   }
 }
 
+function WaitingVisitCallResidents({ visitId }) {
+  const [residents, setResidents] = useState([])
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    if (!visitId) return undefined
+    let cancelled = false
+    listVisitTargetResidents({ visitId })
+      .then(({ residents: rows }) => {
+        if (!cancelled) {
+          setResidents(rows || [])
+          setLoaded(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setResidents([])
+          setLoaded(true)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [visitId])
+
+  if (!loaded || residents.length === 0) return null
+
+  return (
+    <div className="flex flex-col gap-1 border-t pt-1">
+      <p className="text-xs font-medium">Call resident:</p>
+      <ul className="flex flex-col gap-1">
+        {residents.map((resident) => (
+          <li key={`${resident.houseId}-${resident.userId}`} className="text-sm">
+            {resident.phone ? (
+              <a href={`tel:${resident.phone}`}>
+                Call {resident.name} ({resident.block}-{resident.flat}: {resident.phone})
+              </a>
+            ) : (
+              <span>
+                {resident.name} ({resident.block}-{resident.flat}) — phone not available
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export default function GuardHome() {
+  const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
   const [shifts, setShifts] = useState([])
   const [shiftsLoading, setShiftsLoading] = useState(true)
@@ -151,7 +205,15 @@ export default function GuardHome() {
   const [visits, setVisits] = useState([])
   const [visitsLoading, setVisitsLoading] = useState(false)
   const [visitsError, setVisitsError] = useState(null)
+  const [visitsNotice, setVisitsNotice] = useState(null)
   const [actionVisitId, setActionVisitId] = useState(null)
+
+  // Saved visitor profile search & voice match suggestions
+  const [profileSearch, setProfileSearch] = useState('')
+  const [profileSearchBusy, setProfileSearchBusy] = useState(false)
+  const [profileSearchError, setProfileSearchError] = useState(null)
+  const [profileMatches, setProfileMatches] = useState([])
+  const [profileMatchContext, setProfileMatchContext] = useState(null) // 'search' | 'voice_multiple' | 'voice_new_details' | null
 
   // Entry workflow step: 'entry' | 'confirm' | 'otp' | 'saved'
   const [step, setStep] = useState('entry')
@@ -363,6 +425,39 @@ export default function GuardHome() {
     setOtpListening(false)
   }
 
+  async function handleProfileSearchSubmit(event) {
+    event.preventDefault()
+    const clean = profileSearch.trim()
+    if (!clean) {
+      navigate('/guard/visitor')
+      return
+    }
+    if (!user?.societyId) return
+    setProfileSearchBusy(true)
+    setProfileSearchError(null)
+    setProfileMatches([])
+    setProfileMatchContext(null)
+    try {
+      const { visitors } = await findVisitor({ societyId: user.societyId, query: clean })
+      if (!mountedRef.current) return
+      if (visitors.length === 1) {
+        navigate(`/guard/visitor/${visitors[0].id}`)
+        return
+      }
+      if (visitors.length > 1) {
+        setProfileMatches(visitors)
+        setProfileMatchContext('search')
+      } else {
+        setProfileSearchError('No saved visitor profile matched.')
+      }
+    } catch (err) {
+      if (!mountedRef.current) return
+      setProfileSearchError(err?.message || 'Could not search saved visitor profiles.')
+    } finally {
+      if (mountedRef.current) setProfileSearchBusy(false)
+    }
+  }
+
   async function runParseTranscript(textToParse) {
     const clean = String(textToParse || '').trim()
     if (!clean) {
@@ -373,6 +468,9 @@ export default function GuardHome() {
     setParsing(true)
     setVoiceError(null)
     setFormError(null)
+    setProfileMatches([])
+    setProfileMatchContext(null)
+    setProfileSearchError(null)
     try {
       const result = await parseVoice({
         transcript: clean,
@@ -393,6 +491,29 @@ export default function GuardHome() {
       } else {
         setVisitType('')
         setHouses([{ block: '', flat: '' }])
+      }
+
+      const hasDestinationDetails =
+        Boolean(result.visitType) || (Array.isArray(result.houses) && result.houses.length > 0)
+      const lookupQuery = (result.name || result.phone || clean).trim()
+      if (user?.societyId && lookupQuery) {
+        try {
+          const { visitors: matches } = await findVisitor({
+            societyId: user.societyId,
+            query: lookupQuery,
+          })
+          if (!mountedRef.current) return
+          if (matches.length === 1 && !hasDestinationDetails) {
+            navigate(`/guard/visitor/${matches[0].id}`)
+            return
+          }
+          if (matches.length > 0) {
+            setProfileMatches(matches)
+            setProfileMatchContext(hasDestinationDetails ? 'voice_new_details' : 'voice_multiple')
+          }
+        } catch {
+          // Ignore lookup errors so manual/new visit entry still works.
+        }
       }
     } catch (err) {
       if (!mountedRef.current) return
@@ -757,12 +878,38 @@ export default function GuardHome() {
     persistVisitorAndVisit({ verifyOtp: true })
   }
 
-  async function handleMarkIn(visitId) {
+  async function handleMarkIn(visit) {
+    const visitId = visit?.id
+    if (!visitId) return
     setActionVisitId(visitId)
     setVisitsError(null)
+    setVisitsNotice(null)
     try {
       await markIn({ visitId })
       await loadVisits({ silent: true })
+      if (isReturnVisit(visit)) {
+        try {
+          const pushRes = await sendVisitPush({ visitId, event: 'return_in' })
+          if (!mountedRef.current) return
+          if (pushRes?.sent > 0) {
+            setVisitsNotice(
+              pushRes.failed > 0
+                ? `Marked IN. Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
+                : `Marked IN. Push alert sent to ${pushRes.sent} device(s).`,
+            )
+          } else if (pushRes?.failed > 0) {
+            setVisitsNotice(`Marked IN, but push alert failed on ${pushRes.failed} device(s).`)
+          } else if (pushRes?.skipped === 'no_subscriptions') {
+            setVisitsNotice('Marked IN. No resident devices have notifications enabled yet.')
+          }
+        } catch (pushErr) {
+          if (mountedRef.current) {
+            setVisitsNotice(
+              `Marked IN, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
+            )
+          }
+        }
+      }
     } catch (err) {
       setVisitsError(err?.message || 'Could not mark visitor IN.')
     } finally {
@@ -770,12 +917,38 @@ export default function GuardHome() {
     }
   }
 
-  async function handleMarkOut(visitId) {
+  async function handleMarkOut(visit) {
+    const visitId = visit?.id
+    if (!visitId) return
     setActionVisitId(visitId)
     setVisitsError(null)
+    setVisitsNotice(null)
     try {
       await markOut({ visitId })
       await loadVisits({ silent: true })
+      if (isReturnVisit(visit)) {
+        try {
+          const pushRes = await sendVisitPush({ visitId, event: 'return_out' })
+          if (!mountedRef.current) return
+          if (pushRes?.sent > 0) {
+            setVisitsNotice(
+              pushRes.failed > 0
+                ? `Marked OUT. Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
+                : `Marked OUT. Push alert sent to ${pushRes.sent} device(s).`,
+            )
+          } else if (pushRes?.failed > 0) {
+            setVisitsNotice(`Marked OUT, but push alert failed on ${pushRes.failed} device(s).`)
+          } else if (pushRes?.skipped === 'no_subscriptions') {
+            setVisitsNotice('Marked OUT. No resident devices have notifications enabled yet.')
+          }
+        } catch (pushErr) {
+          if (mountedRef.current) {
+            setVisitsNotice(
+              `Marked OUT, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
+            )
+          }
+        }
+      }
     } catch (err) {
       setVisitsError(err?.message || 'Could not mark visitor OUT.')
     } finally {
@@ -806,6 +979,8 @@ export default function GuardHome() {
     setSavedVisitor(null)
     setSavedVisitId(null)
     setPushNotice(null)
+    setProfileMatches([])
+    setProfileMatchContext(null)
   }
 
   const isGeneralVisit = visitType === 'general'
@@ -848,16 +1023,17 @@ export default function GuardHome() {
             <p>{decision.note}</p>
             <button
               type="button"
-              onClick={() => handleMarkIn(visit.id)}
+              onClick={() => handleMarkIn(visit)}
               disabled={busy || !decision.canMarkIn}
             >
               {busy ? 'Updating...' : 'Mark IN'}
             </button>
+            {visit.visitType === 'houses' && <WaitingVisitCallResidents visitId={visit.id} />}
           </>
         )}
 
         {visit.gateStatus === 'in' && (
-          <button type="button" onClick={() => handleMarkOut(visit.id)} disabled={busy}>
+          <button type="button" onClick={() => handleMarkOut(visit)} disabled={busy}>
             {busy ? 'Updating...' : 'Mark OUT'}
           </button>
         )}
@@ -873,6 +1049,73 @@ export default function GuardHome() {
         <>
           <p>You are on shift.</p>
           {user?.societyName && <p>Society: {user.societyName}</p>}
+
+          <section className="border p-2 flex flex-col gap-2">
+            <h2>Saved Visitors</h2>
+            <form onSubmit={handleProfileSearchSubmit} className="flex gap-2">
+              <input
+                type="search"
+                placeholder="Search name or phone (e.g. Maid Sunita)"
+                value={profileSearch}
+                onChange={(e) => setProfileSearch(e.target.value)}
+                disabled={profileSearchBusy}
+                className="flex-1 border p-1"
+              />
+              <button type="submit" disabled={profileSearchBusy}>
+                {profileSearchBusy ? 'Searching...' : 'Search'}
+              </button>
+            </form>
+            <Link to="/guard/visitor">Browse all saved profiles</Link>
+            {profileSearchError && <p role="alert">{profileSearchError}</p>}
+          </section>
+
+          {profileMatches.length > 0 && (
+            <section className="border p-2 flex flex-col gap-2">
+              <h3>
+                {profileMatchContext === 'voice_new_details'
+                  ? 'Saved profile found'
+                  : 'Matching saved profiles — pick one'}
+              </h3>
+              {profileMatchContext === 'voice_new_details' && (
+                <p>Open a saved profile below, or continue with the new visit form.</p>
+              )}
+              <ul className="flex flex-col gap-2">
+                {profileMatches.map((match) => {
+                  const badge = getVisitorBadge(match)
+                  return (
+                    <li key={match.id} className="border p-2 flex gap-3 items-center">
+                      <VisitorPhoto
+                        path={match.photoUrl}
+                        alt={match.name}
+                        className="w-16 h-16 object-cover border shrink-0"
+                      />
+                      <div className="flex-1 flex flex-col gap-1">
+                        <p>
+                          <strong>{match.name}</strong>
+                          {match.occupation ? ` — ${match.occupation}` : ''}
+                        </p>
+                        <p>Phone: {match.phone || 'Not provided'}</p>
+                        <div className="flex gap-2 items-center flex-wrap">
+                          {badge && <span className={badge.className}>{badge.label}</span>}
+                          <span>{match.activeVisit ? 'Inside' : 'Outside'}</span>
+                        </div>
+                        <Link to={`/guard/visitor/${match.id}`}>Open profile</Link>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMatches([])
+                  setProfileMatchContext(null)
+                }}
+              >
+                Dismiss matches
+              </button>
+            </section>
+          )}
 
           {step === 'entry' && (
             <section className="flex flex-col gap-3">
@@ -1210,6 +1453,7 @@ export default function GuardHome() {
 
           <section className="flex flex-col gap-2">
             <h2>Live Gate Visits</h2>
+            {visitsNotice && <p>{visitsNotice}</p>}
             {visitsError && <p role="alert">{visitsError}</p>}
             {visitsLoading ? (
               <p>Loading visits...</p>
@@ -1233,7 +1477,7 @@ export default function GuardHome() {
           </section>
 
           <nav className="flex flex-col gap-2">
-            <Link to="/guard/visitor/vis_001">Visitor Profile</Link>
+            <Link to="/guard/visitor">Saved Visitor Profiles</Link>
           </nav>
         </>
       ) : (

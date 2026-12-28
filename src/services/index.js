@@ -18,6 +18,8 @@ export {
 export { parseVoice } from './voice.js'
 export {
   findVisitor,
+  getVisitorProfile,
+  listVerifiedResidents,
   uploadVisitorPhoto,
   saveVisitor,
   markVisitorOtpVerified,
@@ -30,6 +32,7 @@ export {
   markIn,
   markOut,
   listVisits,
+  listVisitTargetResidents,
   subscribeToVisit,
   subscribeToVisits,
 } from './visits.js'

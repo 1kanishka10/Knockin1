@@ -151,10 +151,14 @@ export async function subscribeDeviceToPush({ userId, deviceLabel = 'Android Chr
 }
 
 /**
- * Trigger Web Push notifications for pending target flats on a newly created visit
- * via the authenticated serverless endpoint POST /api/send-push.
+ * Trigger Web Push notifications for a visit via the authenticated serverless
+ * endpoint POST /api/send-push.
+ *
+ * @param {Object} input
+ * @param {string} input.visitId - Visit ID.
+ * @param {'request' | 'return_in' | 'return_out'} [input.event='request'] - Push event type.
  */
-export async function sendVisitPush({ visitId }) {
+export async function sendVisitPush({ visitId, event = 'request' }) {
   const client = requireSupabase()
   if (!visitId) {
     throw new Error('Visit ID is required to send notifications.')
@@ -172,7 +176,7 @@ export async function sendVisitPush({ visitId }) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${accessToken}`,
     },
-    body: JSON.stringify({ visitId }),
+    body: JSON.stringify({ visitId, event }),
   })
 
   const payload = await response.json().catch(() => null)

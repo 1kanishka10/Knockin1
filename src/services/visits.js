@@ -400,6 +400,35 @@ export async function listVisits({ societyId, houseId = null, visitType = null, 
 }
 
 /**
+ * Fetch approved residents (with phone numbers) for the flats requested on a visit
+ * via get_visit_target_residents RPC (on-shift guard only).
+ */
+export async function listVisitTargetResidents({ visitId }) {
+  const client = requireSupabase()
+  if (!visitId) throw new Error('Visit ID is required.')
+
+  const { data, error } = await client.rpc('get_visit_target_residents', {
+    p_visit_id: visitId,
+  })
+
+  if (error) {
+    throw new Error(formatVisitError(error, 'Could not load resident contact details.'))
+  }
+
+  return {
+    residents: (data || []).map((row) => ({
+      userId: row.user_id,
+      name: row.name || 'Resident',
+      phone: row.phone || '',
+      houseId: row.house_id,
+      block: row.block || '',
+      flat: row.flat || '',
+      houseStatus: row.house_status,
+    })),
+  }
+}
+
+/**
  * Subscribe to real-time updates for a single visit (visits + visit_houses).
  * Calls onUpdate with the freshly hydrated visit whenever either table changes.
  */

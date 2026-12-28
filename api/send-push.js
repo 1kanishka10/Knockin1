@@ -137,6 +137,13 @@ async function verifyOnShiftGuardForSociety(token, societyId) {
   return { ok: true, userId: userData.user.id }
 }
 
+const ALLOWED_EVENTS = new Set(['request', 'return_in', 'return_out'])
+const EXPECTED_GATE_STATUS_BY_EVENT = {
+  request: 'waiting',
+  return_in: 'in',
+  return_out: 'out',
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
@@ -149,8 +156,12 @@ export default async function handler(req, res) {
 
   const body = req.body && typeof req.body === 'object' ? req.body : {}
   const visitId = typeof body.visitId === 'string' ? body.visitId.trim() : ''
+  const event = typeof body.event === 'string' ? body.event.trim() : 'request'
   if (!visitId) {
     return res.status(400).json({ error: 'visitId is required.' })
+  }
+  if (!ALLOWED_EVENTS.has(event)) {
+    return res.status(400).json({ error: 'event must be request, return_in, or return_out.' })
   }
 
   const serverConfig = getServerConfig()
@@ -167,7 +178,7 @@ export default async function handler(req, res) {
 
   const { data: visit, error: visitError } = await adminClient
     .from('visits')
-    .select('id, society_id, visitor_name, purpose, visit_type')
+    .select('id, society_id, visitor_id, visitor_name, purpose, visit_type, gate_status, visitor_photo_path')
     .eq('id', visitId)
     .maybeSingle()
 
@@ -193,26 +204,67 @@ export default async function handler(req, res) {
     })
   }
 
-  const { data: pendingHouses, error: vhError } = await adminClient
-    .from('visit_houses')
-    .select('house_id, status')
-    .eq('visit_id', visit.id)
-    .eq('society_id', visit.society_id)
-    .eq('status', 'pending')
-
-  if (vhError) {
-    return res.status(500).json({ error: 'Could not load target flats for notification.' })
+  const expectedGateStatus = EXPECTED_GATE_STATUS_BY_EVENT[event]
+  if (visit.gate_status !== expectedGateStatus) {
+    return res.status(409).json({
+      error: `Push event "${event}" requires gate_status "${expectedGateStatus}", but visit is "${visit.gate_status}".`,
+    })
   }
 
-  const houseIds = [...new Set((pendingHouses || []).map((row) => row.house_id).filter(Boolean))]
-  if (houseIds.length === 0) {
-    return res.status(200).json({
-      sent: 0,
-      failed: 0,
-      removed: 0,
-      totalSubscriptions: 0,
-      skipped: 'no_pending_houses',
-    })
+  let houseIds
+  if (event === 'request') {
+    const { data: pendingHouses, error: vhError } = await adminClient
+      .from('visit_houses')
+      .select('house_id, status')
+      .eq('visit_id', visit.id)
+      .eq('society_id', visit.society_id)
+      .eq('status', 'pending')
+
+    if (vhError) {
+      return res.status(500).json({ error: 'Could not load target flats for notification.' })
+    }
+
+    houseIds = [...new Set((pendingHouses || []).map((row) => row.house_id).filter(Boolean))]
+    if (houseIds.length === 0) {
+      return res.status(200).json({
+        sent: 0,
+        failed: 0,
+        removed: 0,
+        totalSubscriptions: 0,
+        skipped: 'no_pending_houses',
+      })
+    }
+  } else {
+    if (!visit.visitor_id) {
+      return res.status(200).json({
+        sent: 0,
+        failed: 0,
+        removed: 0,
+        totalSubscriptions: 0,
+        skipped: 'no_visitor',
+      })
+    }
+
+    const { data: verifiedHouses, error: vhvError } = await adminClient
+      .from('visitor_house_verifications')
+      .select('house_id')
+      .eq('visitor_id', visit.visitor_id)
+      .eq('society_id', visit.society_id)
+
+    if (vhvError) {
+      return res.status(500).json({ error: 'Could not load verified flats for notification.' })
+    }
+
+    houseIds = [...new Set((verifiedHouses || []).map((row) => row.house_id).filter(Boolean))]
+    if (houseIds.length === 0) {
+      return res.status(200).json({
+        sent: 0,
+        failed: 0,
+        removed: 0,
+        totalSubscriptions: 0,
+        skipped: 'no_verified_houses',
+      })
+    }
   }
 
   const { data: residents, error: residentError } = await adminClient
@@ -270,12 +322,36 @@ export default async function handler(req, res) {
     })
   }
 
+  let signedImageUrl = null
+  if (event !== 'request' && visit.visitor_photo_path) {
+    const { data: signedData, error: signedError } = await adminClient.storage
+      .from('photos')
+      .createSignedUrl(visit.visitor_photo_path, 3600)
+    if (signedError) {
+      console.error('[send-push] could not sign visitor photo:', signedError.message)
+    } else {
+      signedImageUrl = signedData?.signedUrl || null
+    }
+  }
+
+  let title = `GateVaani: ${visit.visitor_name}`
+  let messageBody = `${visit.purpose} is waiting at the gate. Tap to respond.`
+  if (event === 'return_in') {
+    title = `GateVaani: ${visit.visitor_name} is IN`
+    messageBody = `${visit.purpose} checked in at the gate.`
+  } else if (event === 'return_out') {
+    title = `GateVaani: ${visit.visitor_name} is OUT`
+    messageBody = `${visit.purpose} left through the gate.`
+  }
+
   const notificationPayload = JSON.stringify({
-    title: `GateVaani: ${visit.visitor_name}`,
-    body: `${visit.purpose} is waiting at the gate. Tap to respond.`,
+    title,
+    body: messageBody,
+    ...(signedImageUrl ? { image: signedImageUrl } : {}),
     data: {
       url: `/resident/visit/${visit.id}`,
       visitId: visit.id,
+      event,
     },
   })
 
