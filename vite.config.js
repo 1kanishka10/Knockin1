@@ -56,6 +56,7 @@ function localApiDevPlugin(mode) {
         'VAPID_PUBLIC_KEY',
         'VAPID_PRIVATE_KEY',
         'VAPID_SUBJECT',
+        'CRON_SECRET',
       ]
       for (const key of serverKeys) {
         if (!process.env[key] && loaded[key]) {
@@ -66,6 +67,7 @@ function localApiDevPlugin(mode) {
       const apiRoutes = {
         '/api/parse-voice': '/api/parse-voice.js',
         '/api/send-push': '/api/send-push.js',
+        '/api/cleanup-old-data': '/api/cleanup-old-data.js',
       }
 
       server.middlewares.use(async (req, res, next) => {
