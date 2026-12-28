@@ -1,4 +1,4 @@
--- GateVaani Migration: 005_push_grants.sql
+-- KnockIn Migration: 005_push_grants.sql
 -- Safe to run on top of supabase/schema.sql through supabase/004_live_wire.sql.
 -- Do not edit older SQL files.
 

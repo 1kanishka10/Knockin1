@@ -1,4 +1,4 @@
--- GateVaani Supabase Postgres Schema
+-- KnockIn Supabase Postgres Schema
 -- Matches CONTRACT.md and src/services/ (including mockData.js).
 -- No dummy data. Do not grant table or RPC access to anon.
 

@@ -7,7 +7,7 @@ export default function Splash() {
   if (loading) {
     return (
       <main className="p-4">
-        <h1>GateVaani</h1>
+        <h1>KnockIn</h1>
         <p>Loading...</p>
       </main>
     )
@@ -16,7 +16,7 @@ export default function Splash() {
   if (error) {
     return (
       <main className="p-4 flex flex-col gap-3">
-        <h1>GateVaani</h1>
+        <h1>KnockIn</h1>
         <p role="alert">{error}</p>
         <button type="button" onClick={refreshUser}>
           Retry

@@ -1,4 +1,4 @@
--- GateVaani Migration: 002_workflow.sql
+-- KnockIn Migration: 002_workflow.sql
 -- Safe to run on the database created by supabase/schema.sql.
 -- Do not edit schema.sql. Keeps RLS on every table, zero anon access,
 -- and set search_path = '' on every SECURITY DEFINER function.

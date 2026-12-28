@@ -1,4 +1,4 @@
-# GateVaani Contract
+# KnockIn Contract
 
 Voice-first society gate entry PWA (mobile-first, Android Chrome target).
 

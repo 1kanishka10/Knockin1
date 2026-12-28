@@ -1,4 +1,4 @@
--- GateVaani Migration: 008_retention_cleanup.sql
+-- KnockIn Migration: 008_retention_cleanup.sql
 -- Safe to run on top of supabase/schema.sql through supabase/007_visitor_profiles.sql.
 -- Do not edit older SQL files. Keeps RLS enabled on every table, zero anon access,
 -- and set search_path = '' on every SECURITY DEFINER function.

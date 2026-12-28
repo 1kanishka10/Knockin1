@@ -229,7 +229,7 @@ export const MOCK_VISITS = [
   },
 ]
 
-const ROLE_STORAGE_KEY = 'gatevaani_demo_role'
+const ROLE_STORAGE_KEY = 'knockin_demo_role'
 
 export function getStoredDemoRole() {
   try {

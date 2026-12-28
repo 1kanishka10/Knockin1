@@ -6,7 +6,7 @@ export default function ShareSocietyCode({ societyName, societyCode }) {
 
   if (!societyCode) return null
 
-  const shareText = `Join ${societyName || 'our society'} on GateVaani.\nSociety Name: ${societyName || ''}\nJoin Code: ${societyCode}`
+  const shareText = `Join ${societyName || 'our society'} on KnockIn.\nSociety Name: ${societyName || ''}\nJoin Code: ${societyCode}`
   const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`
 
   async function handleCopy() {

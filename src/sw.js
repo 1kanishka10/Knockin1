@@ -12,7 +12,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 // Display incoming Web Push gate-entry alerts even when the app is closed.
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'GateVaani',
+    title: 'KnockIn',
     body: 'New gate entry request.',
     data: { url: '/resident' },
   }
@@ -48,7 +48,7 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(payload.title, options))
 })
 
-// Focus an open GateVaani tab and navigate to the visit request, or open a new window.
+// Focus an open KnockIn tab and navigate to the visit request, or open a new window.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const rawUrl = event.notification.data?.url || '/resident'

@@ -534,7 +534,7 @@ export default function GuardHome() {
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
       setVoiceError(
-        'Voice recognition is not supported in this browser. Open GateVaani in Android Chrome, or enter the details by hand.',
+        'Voice recognition is not supported in this browser. Open KnockIn in Android Chrome, or enter the details by hand.',
       )
       return
     }

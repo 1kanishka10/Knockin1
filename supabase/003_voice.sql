@@ -1,4 +1,4 @@
--- GateVaani Migration: 003_voice.sql
+-- KnockIn Migration: 003_voice.sql
 -- Safe to run on top of supabase/schema.sql and supabase/002_workflow.sql.
 -- Do not edit schema.sql or 002_workflow.sql.
 

@@ -40,7 +40,7 @@ function attachVercelResponseHelpers(res) {
 
 function localApiDevPlugin(mode) {
   return {
-    name: 'gatevaani-local-api',
+    name: 'knockin-local-api',
     apply: 'serve',
     configureServer(server) {
       const loaded = loadEnv(mode, process.cwd(), '')
@@ -115,8 +115,8 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
       },
       manifest: {
-        name: 'GateVaani',
-        short_name: 'GateVaani',
+        name: 'KnockIn',
+        short_name: 'KnockIn',
         description: 'Voice-first society gate entry PWA',
         start_url: '/',
         display: 'standalone',

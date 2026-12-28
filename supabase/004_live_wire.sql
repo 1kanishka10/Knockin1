@@ -1,4 +1,4 @@
--- GateVaani Migration: 004_live_wire.sql
+-- KnockIn Migration: 004_live_wire.sql
 -- Safe to run on top of supabase/schema.sql, supabase/002_workflow.sql,
 -- and supabase/003_voice.sql. Do not edit older SQL files.
 

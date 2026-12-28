@@ -1,4 +1,4 @@
--- GateVaani Migration: 007_visitor_profiles.sql
+-- KnockIn Migration: 007_visitor_profiles.sql
 -- Safe to run on top of supabase/schema.sql through supabase/006_service_role_grants.sql.
 -- Do not edit older SQL files. Keeps RLS enabled on every table, zero anon access,
 -- and set search_path = '' on every SECURITY DEFINER function.
