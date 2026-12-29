@@ -133,11 +133,10 @@ export default function GuardCameraStep({
     const handlePageHide = () => stopCamera(false)
     window.addEventListener('pagehide', handlePageHide)
 
-    if (!previewUrl) {
-      openCamera()
-    }
+    const timer = !previewUrl ? setTimeout(() => openCamera(), 0) : null
 
     return () => {
+      if (timer) clearTimeout(timer)
       mountedRef.current = false
       window.removeEventListener('pagehide', handlePageHide)
       stopCamera(false)

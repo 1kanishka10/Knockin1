@@ -71,8 +71,18 @@ export default function VisitorProfile() {
   }, [])
 
   useEffect(() => {
-    loadShifts()
-  }, [loadShifts])
+    let cancelled = false
+    getMyGuardShifts()
+      .then((res) => {
+        if (!cancelled) setShifts(res.shifts || [])
+      })
+      .catch(() => {
+        // Ignore shift fetch error in profile view.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleRefreshShift = useCallback(async () => {
     await refreshUser()
@@ -132,15 +142,14 @@ export default function VisitorProfile() {
   useEffect(() => {
     if (!isApprovedGuard || !visitorId) return undefined
     let cancelled = false
-    setShowOtpForm(false)
-    setOtpInput('')
-    setOtpError(null)
-    setConfirmRemove(false)
-    setNotice(null)
-    setProfileLoading(true)
     getVisitorProfile({ visitorId })
       .then(async ({ visitor: loaded }) => {
         if (cancelled) return
+        setShowOtpForm(false)
+        setOtpInput('')
+        setOtpError(null)
+        setConfirmRemove(false)
+        setNotice(null)
         setVisitor(loaded)
         if (!loaded) {
           setResidents([])

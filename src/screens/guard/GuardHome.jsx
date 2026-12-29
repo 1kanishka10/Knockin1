@@ -166,9 +166,10 @@ export default function GuardHome() {
   }, [])
 
   useEffect(() => {
-    if (location.state?.view) {
-      setView(location.state.view)
-    }
+    const nextView = location.state?.view
+    if (!nextView) return undefined
+    const timer = setTimeout(() => setView(nextView), 0)
+    return () => clearTimeout(timer)
   }, [location.state])
 
   useEffect(() => {
@@ -193,8 +194,24 @@ export default function GuardHome() {
   }, [])
 
   useEffect(() => {
-    loadShifts()
-  }, [loadShifts])
+    let cancelled = false
+    getMyGuardShifts()
+      .then((result) => {
+        if (!cancelled) {
+          setShifts(result.shifts || [])
+          setShiftsError(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setShiftsError(err?.message || 'Could not load your shifts.')
+      })
+      .finally(() => {
+        if (!cancelled) setShiftsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const loadVisits = useCallback(
     async ({ silent = false } = {}) => {
@@ -218,7 +235,19 @@ export default function GuardHome() {
   useEffect(() => {
     if (!userIsApprovedGuard || !userSocietyId) return undefined
     let cancelled = false
-    loadVisits()
+    listVisits({ societyId: userSocietyId })
+      .then(({ visits: rows }) => {
+        if (!cancelled) {
+          setVisits(rows || [])
+          setVisitsError(null)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setVisitsError(err?.message || 'Could not load visits.')
+      })
+      .finally(() => {
+        if (!cancelled) setVisitsLoading(false)
+      })
     const subscription = subscribeToVisits({
       societyId: userSocietyId,
       onChange: () => {
