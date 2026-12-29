@@ -26,8 +26,10 @@ function requireSupabase() {
  *   language: string,
  *   model: string | null,
  *   name: string | null,
+ *   nameHi: string | null,
  *   phone: string | null,
  *   occupation: string | null,
+ *   occupationHi: string | null,
  *   visitType: 'houses' | 'general' | null,
  *   houses: Array<{ block: string, flat: string }>
  * }>}
@@ -86,8 +88,10 @@ export async function parseVoice({ transcript, language = 'hi-IN', societyId = n
     language: payload?.language || language,
     model: payload?.model || null,
     name: parsed.name ?? null,
+    nameHi: parsed.nameHi ?? null,
     phone: parsed.phone ?? null,
     occupation: parsed.occupation ?? null,
+    occupationHi: parsed.occupationHi ?? null,
     visitType: parsed.visitType === 'houses' || parsed.visitType === 'general' ? parsed.visitType : null,
     houses: Array.isArray(parsed.houses) ? parsed.houses : [],
   }

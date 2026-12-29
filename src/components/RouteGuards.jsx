@@ -12,7 +12,7 @@ function AuthLoading() {
 function AuthError({ message, onRetry }) {
   return (
     <main className="p-4 flex flex-col gap-3">
-      <h1>KnockIn</h1>
+      <h1>Knockin</h1>
       <p role="alert">{message}</p>
       <button type="button" onClick={onRetry}>
         Retry
