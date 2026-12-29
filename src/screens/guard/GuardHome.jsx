@@ -21,6 +21,7 @@ import {
   subscribeToVisits,
   uploadVisitorPhoto,
 } from '../../services/index.js'
+import { sanitizePhoneDigits } from '../../utils/phone.js'
 import { getVisitorBadge, isReturnVisit } from '../../utils/visitorStatus.js'
 import {
   buildReadbackSpeech,
@@ -590,7 +591,10 @@ export default function GuardHome() {
         setNameHi(result.nameHi || null)
       }
       if (result.phone) {
-        setPhone(result.phone)
+        const cleanParsedPhone = sanitizePhoneDigits(result.phone)
+        if (cleanParsedPhone) {
+          setPhone(cleanParsedPhone)
+        }
       }
       if (result.occupation) {
         setOccupation(result.occupation)
@@ -833,6 +837,10 @@ export default function GuardHome() {
     }
     if (!phone.trim()) {
       setFormError(t('gh.errEnterPhone'))
+      return
+    }
+    if (sanitizePhoneDigits(phone).length !== 10) {
+      setFormError(t('phone.errTenDigits'))
       return
     }
     if (!occupation.trim()) {
@@ -1530,8 +1538,21 @@ export default function GuardHome() {
                     </span>
                     <input
                       type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        const next = sanitizePhoneDigits(e.target.value)
+                        setPhone(next)
+                        if (formError === t('phone.errTenDigits') && next.length === 10) {
+                          setFormError(null)
+                        }
+                      }}
+                      onBlur={() => {
+                        if (phone.length > 0 && phone.length < 10) {
+                          setFormError(t('phone.errTenDigits'))
+                        }
+                      }}
                       disabled={parsing || saving}
                       required
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold tabular-nums tracking-wide text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"

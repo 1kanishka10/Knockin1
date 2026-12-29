@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { getDefaultRouteForUser, useAuth } from '../context/authHelpers.js'
 import { useLanguage } from '../context/languageHelpers.js'
 import { sendOtp, verifyOtp } from '../services/index.js'
+import { sanitizePhoneDigits } from '../utils/phone.js'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -19,11 +20,16 @@ export default function Login() {
 
   async function handleSendOtp(event) {
     event.preventDefault()
-    setLoading(true)
     setError(null)
     setInfo(null)
+    const cleanPhone = sanitizePhoneDigits(phone)
+    if (cleanPhone.length !== 10) {
+      setError({ fallback: 'phone.errTenDigits' })
+      return
+    }
+    setLoading(true)
     try {
-      const result = await sendOtp({ phone })
+      const result = await sendOtp({ phone: cleanPhone })
       setNormalizedPhone(result.phone)
       setStep('otp')
       setInfo({ key: 'login.otpSentInfo', vars: { phone: result.phone } })
@@ -135,9 +141,21 @@ export default function Login() {
                   <input
                     type="tel"
                     inputMode="numeric"
+                    maxLength={10}
                     placeholder={t('login.phonePlaceholder')}
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => {
+                      const next = sanitizePhoneDigits(e.target.value)
+                      setPhone(next)
+                      if (error?.fallback === 'phone.errTenDigits' && next.length === 10) {
+                        setError(null)
+                      }
+                    }}
+                    onBlur={() => {
+                      if (phone.length > 0 && phone.length < 10) {
+                        setError({ fallback: 'phone.errTenDigits' })
+                      }
+                    }}
                     disabled={loading}
                     required
                     className="h-16 w-full min-w-0 bg-transparent px-3 sm:px-4 text-xl sm:text-2xl font-bold tracking-wide sm:tracking-wider tabular-nums text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:text-lg sm:placeholder:text-xl placeholder:font-medium placeholder:tracking-normal focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
