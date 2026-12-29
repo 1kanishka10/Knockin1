@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/authHelpers.js'
 import { useLanguage } from '../../context/languageHelpers.js'
 import LanguageToggle from '../LanguageToggle.jsx'
-import { formatShiftSummary } from './guardHelpers.js'
+import { formatShiftSummary, isCurrentlyOnShift } from './guardHelpers.js'
 import { KnockinShieldMark, MenuPanelIcon } from './GuardIcons.jsx'
 
 /**
@@ -32,7 +32,7 @@ export default function GuardShell({
   const [signOutError, setSignOutError] = useState(null)
 
   const guardName = (user?.name || '').trim() || t('role.guard')
-  const isOnShift = Boolean(user?.isOnShift)
+  const isOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
   const shiftSummary = formatShiftSummary(shifts, t)
   const activeGate = shifts.find((s) => s.isActive)?.gateName || shifts[0]?.gateName || ''
 
@@ -178,7 +178,7 @@ export default function GuardShell({
               <span
                 aria-hidden="true"
                 className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
-                  isOnShift ? 'bg-[#16a34a]' : 'bg-amber-500'
+                  isOnShift ? 'bg-[#16a34a]' : 'bg-[#c62828]'
                 }`}
               />
               <span>{isOnShift ? t('gui.onShift') : t('gui.offShift')}</span>

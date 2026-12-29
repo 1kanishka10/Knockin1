@@ -123,6 +123,86 @@ export function buildMissingPrompt(missingFields, speakerLang = 'en-IN') {
   return `Please tell: ${missingFields.join(', ')}`
 }
 
+function parseTimeToMinutes(timeStr) {
+  const parts = String(timeStr || '').trim().split(':')
+  const h = Number(parts[0])
+  const m = Number(parts[1] || 0)
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+    return null
+  }
+  return h * 60 + m
+}
+
+function getCurrentIstMinutes(now = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(now)
+    const hour = Number(parts.find((p) => p.type === 'hour')?.value)
+    const minute = Number(parts.find((p) => p.type === 'minute')?.value)
+    if (Number.isFinite(hour) && Number.isFinite(minute)) {
+      return (hour % 24) * 60 + minute
+    }
+  } catch {
+    // Fallback to UTC+05:30 offset.
+  }
+  const istMs = now.getTime() + (now.getTimezoneOffset() + 330) * 60000
+  const ist = new Date(istMs)
+  return ist.getHours() * 60 + ist.getMinutes()
+}
+
+/**
+ * Determine whether the guard is currently on shift based on actual assigned
+ * shift times (IST), including shifts that cross midnight.
+ * Falls back to the server-provided flag if no timed shift rows exist.
+ */
+export function isCurrentlyOnShift(shifts, fallbackOnShift = false, now = new Date()) {
+  if (!Array.isArray(shifts) || shifts.length === 0) {
+    return Boolean(fallbackOnShift)
+  }
+
+  const activeShifts = shifts.filter((s) => s && s.isActive)
+  if (activeShifts.length === 0) {
+    return false
+  }
+
+  const nowMinutes = getCurrentIstMinutes(now)
+  const nowMs = now.getTime()
+  let evaluatedAny = false
+
+  for (const shift of activeShifts) {
+    const startMin = parseTimeToMinutes(shift.shiftStartTime)
+    const endMin = parseTimeToMinutes(shift.shiftEndTime)
+    if (startMin !== null && endMin !== null) {
+      evaluatedAny = true
+      if (startMin === endMin) {
+        return true
+      }
+      if (startMin < endMin) {
+        if (nowMinutes >= startMin && nowMinutes < endMin) return true
+      } else if (nowMinutes >= startMin || nowMinutes < endMin) {
+        // Overnight shift crossing midnight (e.g. 22:00 - 06:00 or 18:00 - 06:00)
+        return true
+      }
+      continue
+    }
+
+    if (shift.shiftStart && shift.shiftEnd) {
+      const startMs = Date.parse(shift.shiftStart)
+      const endMs = Date.parse(shift.shiftEnd)
+      if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
+        evaluatedAny = true
+        if (nowMs >= startMs && nowMs < endMs) return true
+      }
+    }
+  }
+
+  return evaluatedAny ? false : Boolean(fallbackOnShift)
+}
+
 export function formatShiftSummary(shifts, t) {
   if (!Array.isArray(shifts) || shifts.length === 0) {
     return t ? t('gui.noShiftSet') : 'No Shift Set'

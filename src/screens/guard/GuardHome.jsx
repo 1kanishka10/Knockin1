@@ -16,6 +16,7 @@ import {
   detectSpeakerLanguage,
   formatDestinationShort,
   getMissingVisitorFields,
+  isCurrentlyOnShift,
   matchVisitorByPhone,
   translateOccupation,
 } from '../../components/guard/guardHelpers.js'
@@ -76,6 +77,8 @@ export default function GuardHome() {
   const [shifts, setShifts] = useState([])
   const [shiftsLoading, setShiftsLoading] = useState(true)
   const [shiftsError, setShiftsError] = useState(null)
+
+  const computedOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
 
   // Live visits
   const [visits, setVisits] = useState([])
@@ -1344,10 +1347,10 @@ export default function GuardHome() {
                 <span
                   aria-hidden="true"
                   className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
-                    userIsOnShift ? 'bg-[#16a34a]' : 'bg-amber-500'
+                    computedOnShift ? 'bg-[#16a34a]' : 'bg-[#c62828]'
                   }`}
                 />
-                <span>{userIsOnShift ? t('gui.onShift') : t('gui.offShift')}</span>
+                <span>{computedOnShift ? t('gui.onShift') : t('gui.offShift')}</span>
               </p>
               {shiftsLoading ? (
                 <p className="text-sm text-[#0B1F3A]/75">{t('gui.loadingAssignedShift')}</p>
