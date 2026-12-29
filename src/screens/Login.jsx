@@ -132,12 +132,6 @@ export default function Login() {
                   {t('login.phoneLabel')}
                 </span>
                 <div className="flex items-center rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] focus-within:border-[#0B1F3A] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#BAE6FD] transition">
-                  <span
-                    aria-hidden="true"
-                    className="flex h-16 shrink-0 items-center px-3 sm:px-4 text-xl sm:text-2xl font-bold text-[#0B1F3A] border-r-2 border-[#BAE6FD] select-none"
-                  >
-                    +91
-                  </span>
                   <input
                     type="tel"
                     inputMode="numeric"
@@ -158,7 +152,7 @@ export default function Login() {
                     }}
                     disabled={loading}
                     required
-                    className="h-16 w-full min-w-0 bg-transparent px-3 sm:px-4 text-xl sm:text-2xl font-bold tracking-wide sm:tracking-wider tabular-nums text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:text-lg sm:placeholder:text-xl placeholder:font-medium placeholder:tracking-normal focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="h-16 w-full min-w-0 bg-transparent px-4 text-xl sm:text-2xl font-bold tracking-wide sm:tracking-wider tabular-nums text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:text-lg sm:placeholder:text-xl placeholder:font-medium placeholder:tracking-normal focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
               </label>

@@ -68,7 +68,7 @@ export const TRANSLATIONS = {
     'login.title': 'Login',
     'login.step1': 'Step 1 of 2',
     'login.step2': 'Step 2 of 2',
-    'login.phoneLabel': 'Indian mobile number (+91)',
+    'login.phoneLabel': 'Mobile number',
     'login.phonePlaceholder': '10-digit number',
     'login.sendOtp': 'Send OTP',
     'login.sendingOtp': 'Sending OTP...',
@@ -542,7 +542,7 @@ export const TRANSLATIONS = {
     'login.title': 'लॉगिन',
     'login.step1': 'चरण 1 / 2',
     'login.step2': 'चरण 2 / 2',
-    'login.phoneLabel': 'भारतीय मोबाइल नंबर (+91)',
+    'login.phoneLabel': 'मोबाइल नंबर',
     'login.phonePlaceholder': '10 अंकों का नंबर',
     'login.sendOtp': 'OTP भेजें',
     'login.sendingOtp': 'OTP भेजा जा रहा है...',
@@ -949,7 +949,7 @@ export const TRANSLATIONS = {
 }
 
 const EXACT_ERROR_MAP_HI = {
-  'Enter a valid 10-digit Indian mobile number.': 'सही 10 अंकों का भारतीय मोबाइल नंबर डालें।',
+  'Enter a valid 10-digit mobile number.': 'सही 10 अंकों का मोबाइल नंबर डालें।',
   'Enter the 6-digit OTP code.': '6 अंकों का OTP डालें।',
   'Invalid or expired OTP code.': 'OTP गलत है या उसकी समय सीमा खत्म हो गई है।',
   'Failed to send OTP. Please try again.': 'OTP नहीं भेजा जा सका। फिर कोशिश करें।',
