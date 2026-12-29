@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import GuardShell from '../../components/guard/GuardShell.jsx'
 import { formatShortDateTime, translateOccupation } from '../../components/guard/guardHelpers.js'
 import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
@@ -31,8 +31,10 @@ function getShieldVariant(visitor) {
 export default function VisitorProfile() {
   const { visitorId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, refreshUser } = useAuth()
   const { lang, t, trErr } = useLanguage()
+  const openedFromLive = location.state?.from === 'live'
 
   const isApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const isOnShift = Boolean(user?.isOnShift)
@@ -647,20 +649,32 @@ export default function VisitorProfile() {
               </button>
             )}
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => navigate('/guard/visitor')}
-                className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 text-xs font-bold"
-              >
-                {t('gui.allSavedVisitors')}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/guard', { state: { view: 'home' } })}
-                className="flex-1 rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2 text-xs font-bold hover:brightness-95 active:scale-[0.99] transition"
-              >
-                {t('gui.backToHome')}
-              </button>
+              {openedFromLive ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/guard', { state: { view: 'live' } })}
+                  className="flex-1 rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2 text-xs font-bold hover:brightness-95 active:scale-[0.99] transition"
+                >
+                  {t('common.back')}
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/guard/visitor')}
+                    className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 text-xs font-bold"
+                  >
+                    {t('gui.allSavedVisitors')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/guard', { state: { view: 'home' } })}
+                    className="flex-1 rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2 text-xs font-bold hover:brightness-95 active:scale-[0.99] transition"
+                  >
+                    {t('gui.backToHome')}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

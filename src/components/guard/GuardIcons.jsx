@@ -67,22 +67,16 @@ export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink
   )
 }
 
-export function PendingStatusBadge({ declined = false, className = '' }) {
+export function PendingStatusBadge({ declined = false, className = 'w-6 h-7 shrink-0' }) {
   const { t } = useLanguage()
   const label = declined ? t('gui.shieldDeclined') : t('gui.shieldPending')
 
   return (
-    <span
-      className={`shrink-0 inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-300 px-2 py-0.5 text-[10px] font-bold text-[#c62828] ${className}`}
-      aria-label={label}
-    >
-      <GuardShieldIcon
-        variant={declined ? 'declined' : 'pending'}
-        className="w-3.5 h-4 shrink-0"
-        title={label}
-      />
-      <span>{label}</span>
-    </span>
+    <GuardShieldIcon
+      variant={declined ? 'declined' : 'pending'}
+      className={className}
+      title={label}
+    />
   )
 }
 
