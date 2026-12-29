@@ -78,7 +78,7 @@ export default function Login() {
   return (
     <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col sm:items-center sm:justify-center sm:px-6 sm:py-10">
       <div className="w-full flex-1 flex flex-col sm:flex-none sm:max-w-md sm:rounded-[2rem] sm:overflow-hidden sm:bg-white sm:shadow-2xl sm:shadow-[#0B1F3A]/15 sm:border sm:border-[#BAE6FD]">
-        <header className="relative overflow-hidden bg-[#0B1F3A] px-6 pt-12 pb-16 sm:pt-10 sm:pb-10 text-center rounded-b-[2.5rem] sm:rounded-b-none">
+        <header className="relative overflow-hidden bg-[#0B1F3A] px-5 pt-5 pb-9 sm:pt-8 sm:pb-8 text-center rounded-b-[2rem] sm:rounded-b-none">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[#38BDF8]/20 blur-2xl"
@@ -88,16 +88,16 @@ export default function Login() {
             className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-[#7DD3FC]/15 blur-2xl"
           />
 
-          <div className="relative flex flex-col items-center gap-4">
-            <div className="inline-flex items-center justify-center rounded-3xl bg-white px-6 py-4 shadow-lg shadow-[#071529]/30 ring-4 ring-[#7DD3FC]/40">
+          <div className="relative flex flex-col items-center gap-2">
+            <div className="inline-flex items-center justify-center rounded-2xl bg-white px-4 py-2 shadow-lg shadow-[#071529]/30 ring-4 ring-[#7DD3FC]/40">
               <img
                 src="/knockin-logo.png"
                 alt="Knockin"
-                className="h-16 sm:h-20 w-auto max-w-[240px] object-contain"
+                className="h-11 sm:h-16 w-auto max-w-[180px] sm:max-w-[220px] object-contain"
               />
             </div>
 
-            <p className="text-base sm:text-lg font-medium text-[#BAE6FD]">
+            <p className="text-sm sm:text-base font-medium text-[#BAE6FD]">
               Your Home. Your Control.
             </p>
           </div>
@@ -166,32 +166,13 @@ export default function Login() {
               </button>
             </form>
           ) : (
-            <form onSubmit={handleVerifyOtp} className="flex flex-col gap-5">
-              <div className="flex items-center gap-3 rounded-2xl bg-[#E0F2FE] border border-[#7DD3FC] px-4 py-3.5">
-                <span
-                  aria-hidden="true"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B1F3A]"
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-5 w-5"
-                  >
-                    <rect x="6" y="2" width="12" height="20" rx="2.5" />
-                    <path d="M11 18h2" />
-                  </svg>
-                </span>
-                <p className="text-lg font-bold text-[#0B1F3A] break-all">
-                  {t('login.sentTo', { phone: normalizedPhone })}
-                </p>
-              </div>
+            <form onSubmit={handleVerifyOtp} className="flex flex-col gap-3.5">
+              <p className="text-sm font-semibold text-[#334E6F] text-center break-all">
+                {t('login.sentTo', { phone: normalizedPhone })}
+              </p>
 
-              <label className="flex flex-col gap-2.5">
-                <span className="text-lg sm:text-xl font-bold text-[#0B1F3A]">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-base font-bold text-[#0B1F3A]">
                   {t('login.otpLabel')}
                 </span>
                 <input
@@ -204,24 +185,24 @@ export default function Login() {
                   onChange={(e) => setOtp(e.target.value)}
                   disabled={loading}
                   required
-                  className="h-16 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 sm:px-4 text-center text-3xl font-extrabold tracking-[0.28em] sm:tracking-[0.4em] tabular-nums text-[#0B1F3A] placeholder:text-lg sm:placeholder:text-xl placeholder:font-medium placeholder:tracking-normal placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] transition disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="h-12 w-full rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 text-center text-2xl font-extrabold tracking-[0.28em] tabular-nums text-[#0B1F3A] placeholder:text-base placeholder:font-medium placeholder:tracking-normal placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] transition disabled:opacity-60 disabled:cursor-not-allowed"
                 />
               </label>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+                className="min-h-12 w-full rounded-xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white shadow-md shadow-[#0B1F3A]/20 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {loading ? t('login.verifying') : t('login.verifyOtp')}
               </button>
 
-              <div className="flex flex-col gap-3 pt-1">
+              <div className="flex items-center justify-between gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={handleResend}
                   disabled={loading}
-                  className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+                  className="min-h-11 px-1 text-sm font-bold text-[#0B1F3A] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7DD3FC] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('login.resendOtp')}
                 </button>
@@ -234,7 +215,7 @@ export default function Login() {
                     setInfo(null)
                   }}
                   disabled={loading}
-                  className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#BAE6FD] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+                  className="min-h-11 px-1 text-sm font-bold text-[#334E6F] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7DD3FC] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {t('login.changeNumber')}
                 </button>
@@ -242,45 +223,17 @@ export default function Login() {
             </form>
           )}
 
-          {info && (
-            <p className="flex items-start gap-3 rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3.5 text-base sm:text-lg font-semibold text-[#0B1F3A]">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="mt-0.5 h-6 w-6 shrink-0 text-[#0284C7]"
-              >
-                <circle cx="12" cy="12" r="9" />
-                <path d="M12 11v5" />
-                <path d="M12 8h.01" />
-              </svg>
-              <span>{t(info.key, info.vars)}</span>
+          {info && info.key !== 'login.otpSentInfo' && (
+            <p className="text-xs sm:text-sm font-semibold text-[#0284C7] text-center">
+              {t(info.key, info.vars)}
             </p>
           )}
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-3 rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
+              className="text-xs sm:text-sm font-bold text-red-700 text-center"
             >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="mt-0.5 h-6 w-6 shrink-0 text-red-700"
-              >
-                <path d="M12 3 2.5 20h19L12 3Z" />
-                <path d="M12 10v4" />
-                <path d="M12 17h.01" />
-              </svg>
-              <span>{trErr(error.raw, error.fallback)}</span>
+              {trErr(error.raw, error.fallback)}
             </p>
           )}
         </section>
