@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
+import GuardLiveVisitsStep from '../../components/guard/GuardLiveVisitsStep.jsx'
 import GuardOtpStep from '../../components/guard/GuardOtpStep.jsx'
 import GuardProfileStep from '../../components/guard/GuardProfileStep.jsx'
 import GuardShell from '../../components/guard/GuardShell.jsx'
@@ -14,7 +15,6 @@ import {
   buildMissingPrompt,
   detectSpeakerLanguage,
   formatDestinationShort,
-  formatShortDateTime,
   getMissingVisitorFields,
   matchVisitorByPhone,
 } from '../../components/guard/guardHelpers.js'
@@ -48,44 +48,6 @@ import { isReturnVisit } from '../../utils/visitorStatus.js'
 
 const SIMULATED_OTP = '123456'
 const SILENCE_AUTO_STOP_MS = 1800
-
-function getVisitDecision(visit) {
-  if (visit.visitType === 'general') {
-    return visit.visitorOtpVerified
-      ? { canMarkIn: true, note: 'OTP verified — ready to mark in.' }
-      : { canMarkIn: false, note: 'OTP required before marking in.' }
-  }
-  const houses = visit.houses || []
-  const anyApproved = houses.some((h) => h.status === 'approved')
-  const anyUnexpected = houses.some((h) => h.status === 'unexpected')
-  const allNo =
-    houses.length > 0 && houses.every((h) => h.status === 'rejected' || h.status === 'unexpected')
-
-  if (anyApproved) {
-    const flats = houses
-      .filter((h) => h.status === 'approved')
-      .map((h) => `${h.block}-${h.flat}`)
-      .join(', ')
-    return {
-      canMarkIn: true,
-      note: anyUnexpected
-        ? `Approved by ${flats} (alert reported elsewhere).`
-        : `Approved by ${flats}.`,
-    }
-  }
-  if (allNo) {
-    return {
-      canMarkIn: false,
-      note: anyUnexpected ? 'Resident reported unexpected visitor.' : 'Declined by resident(s).',
-    }
-  }
-  return {
-    canMarkIn: false,
-    note: anyUnexpected
-      ? 'Waiting for response (alert reported).'
-      : 'Waiting for resident approval.',
-  }
-}
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
@@ -1304,154 +1266,22 @@ export default function GuardHome() {
         />
       )}
 
-      {/* VIEW: LIVE GATE VISITS (Step 5 refines compact cards & shields) */}
+      {/* VIEW: LIVE GATE VISITS */}
       {view === 'live' && (
-        <main className="flex-1 min-h-0 flex flex-col gap-2.5 p-4 overflow-hidden">
-          <div className="shrink-0 flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-[#0B1F3A]">Live Gate Visits</h2>
-            <button
-              type="button"
-              onClick={() => loadVisits()}
-              className="rounded-[10px] border-2 border-[#93C5FD] bg-white px-2.5 py-1 text-xs font-bold text-[#0B1F3A]"
-            >
-              Refresh
-            </button>
-          </div>
-
-          {visitsNotice && (
-            <p className="shrink-0 rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
-              {visitsNotice}
-            </p>
-          )}
-          {visitsError && (
-            <p role="alert" className="shrink-0 rounded-[12px] bg-red-50 border border-red-400 px-3 py-1.5 text-xs font-semibold text-[#c62828]">
-              {visitsError}
-            </p>
-          )}
-
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
-            {visitsLoading ? (
-              <p className="text-sm text-[#0B1F3A]/70 py-6 text-center">Loading visits…</p>
-            ) : visits.length === 0 ? (
-              <p className="text-sm text-[#0B1F3A]/70 py-6 text-center">
-                No visits yet. Add a new visitor.
-              </p>
-            ) : (
-              visits.map((visit) => {
-                const decision = getVisitDecision(visit)
-                const busy = actionVisitId === visit.id
-                const dest =
-                  visit.visitType === 'general'
-                    ? 'General'
-                    : (visit.houses || []).map((h) => `${h.block}-${h.flat}`).join(', ')
-                const isApproved =
-                  visit.visitType === 'general'
-                    ? Boolean(visit.visitorOtpVerified)
-                    : (visit.houses || []).some((h) => h.status === 'approved')
-                const shieldVariant =
-                  visit.visitorOtpVerified && (visit.gateStatus === 'in' || isApproved)
-                    ? 'green'
-                    : isApproved
-                      ? 'gold'
-                      : null
-
-                return (
-                  <article
-                    key={visit.id}
-                    className="rounded-[14px] border-2 border-[#93C5FD] bg-white p-2.5 flex flex-col gap-2"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <VisitorPhoto
-                        path={visit.visitorPhotoPath}
-                        alt={visit.visitorName}
-                        className="w-11 h-11 rounded-[10px] object-cover border border-[#93C5FD] bg-[#DCEEFF] shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-bold text-sm text-[#0B1F3A] truncate">
-                          {visit.visitorName}
-                        </p>
-                        <p className="text-xs text-[#0B1F3A]/80 truncate">
-                          {visit.purpose} · {dest}
-                        </p>
-                        <p className="text-[11px] text-[#0B1F3A]/60">
-                          {formatShortDateTime(visit.createdAt)}
-                        </p>
-                      </div>
-                      {shieldVariant ? (
-                        <GuardShieldIcon variant={shieldVariant} className="w-6 h-7 shrink-0" />
-                      ) : (
-                        <span className="shrink-0 rounded-full bg-[#DCEEFF] px-2 py-0.5 text-[10px] font-bold text-[#0B1F3A] capitalize">
-                          {visit.gateStatus}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                      <span className="text-[#0B1F3A]/75 font-medium truncate">
-                        {decision.note}
-                      </span>
-                      {userIsOnShift && visit.gateStatus === 'waiting' && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {visit.visitType === 'houses' && !residentsByVisit[visit.id] && (
-                            <button
-                              type="button"
-                              onClick={() => handleLoadVisitResidents(visit.id)}
-                              className="rounded-[8px] border border-[#93C5FD] bg-[#DCEEFF] px-2 py-1 font-bold text-[#0B1F3A]"
-                            >
-                              Call
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => handleMarkIn(visit)}
-                            disabled={busy || !decision.canMarkIn}
-                            className="rounded-[8px] bg-[#38BDF8] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
-                          >
-                            {busy ? '…' : 'Mark In'}
-                          </button>
-                        </div>
-                      )}
-                      {userIsOnShift && visit.gateStatus === 'in' && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkOut(visit)}
-                          disabled={busy}
-                          className="shrink-0 rounded-[8px] border border-[#0B1F3A] bg-[#DCEEFF] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
-                        >
-                          {busy ? '…' : 'Mark Out'}
-                        </button>
-                      )}
-                    </div>
-
-                    {residentsByVisit[visit.id]?.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#DCEEFF]">
-                        {residentsByVisit[visit.id].map((r) =>
-                          r.phone ? (
-                            <a
-                              key={`${r.houseId}-${r.userId}`}
-                              href={`tel:${r.phone}`}
-                              className="inline-flex items-center gap-1 rounded-[8px] bg-[#DCEEFF] border border-[#93C5FD] px-2 py-1 text-[11px] font-bold text-[#0B1F3A]"
-                            >
-                              📞 {r.block}-{r.flat} {r.name}
-                            </a>
-                          ) : null,
-                        )}
-                      </div>
-                    )}
-                  </article>
-                )
-              })
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleSelectNav('home')}
-            className="shrink-0 w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold"
-          >
-            New Visitor
-          </button>
-        </main>
+        <GuardLiveVisitsStep
+          visits={visits}
+          loading={visitsLoading}
+          error={visitsError}
+          notice={visitsNotice}
+          userIsOnShift={userIsOnShift}
+          actionVisitId={actionVisitId}
+          residentsByVisit={residentsByVisit}
+          onRefresh={() => loadVisits()}
+          onMarkIn={handleMarkIn}
+          onMarkOut={handleMarkOut}
+          onLoadResidents={handleLoadVisitResidents}
+          onNewVisitor={() => handleSelectNav('home')}
+        />
       )}
 
       {/* VIEW: SHIFTS / COVER-SWAP (Step 6 splits & styles GuardShiftControls) */}
