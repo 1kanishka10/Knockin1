@@ -1,7 +1,13 @@
+import { useLocation } from 'react-router-dom'
 import { useLanguage } from '../context/languageHelpers.js'
 
 export default function LanguageToggle() {
+  const { pathname } = useLocation()
   const { lang, setLang } = useLanguage()
+
+  if (pathname.startsWith('/guard')) {
+    return null
+  }
 
   return (
     <div
