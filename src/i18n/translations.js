@@ -35,6 +35,7 @@ export const TRANSLATIONS = {
     'common.phoneUnavailable': 'phone not available',
     'common.daily': 'daily',
     'common.optionalNote': 'Optional note',
+    'phone.errTenDigits': 'Enter a 10-digit mobile number.',
 
     // Roles & statuses
     'role.resident': 'Resident',
@@ -508,6 +509,7 @@ export const TRANSLATIONS = {
     'common.phoneUnavailable': 'फ़ोन उपलब्ध नहीं',
     'common.daily': 'रोज़ाना',
     'common.optionalNote': 'वैकल्पिक नोट',
+    'phone.errTenDigits': '10 अंकों का मोबाइल नंबर डालें।',
 
     // Roles & statuses
     'role.resident': 'निवासी',

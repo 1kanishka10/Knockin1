@@ -84,9 +84,8 @@ function normalizeParsedPhone(value) {
   const raw = cleanNullableString(value)
   if (!raw) return null
   const digits = raw.replace(/\D/g, '')
-  if (digits.length === 10) return digits
-  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2)
-  if (digits.length > 0) return raw.replace(/[^\d+]/g, '')
+  if (digits.length >= 12 && digits.startsWith('91')) return digits.slice(2, 12)
+  if (digits.length > 0) return digits.slice(0, 10)
   return null
 }
 
