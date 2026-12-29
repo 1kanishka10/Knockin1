@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/authHelpers.js'
+import LanguageToggle from '../LanguageToggle.jsx'
 import { formatShiftSummary } from './guardHelpers.js'
 import { KnockinShieldMark, MenuPanelIcon } from './GuardIcons.jsx'
 
@@ -134,6 +135,8 @@ export default function GuardShell({
               •••
             </button>
           </div>
+
+          <LanguageToggle inline />
         </header>
 
         {/* Backdrop to close shift card on outside tap */}
