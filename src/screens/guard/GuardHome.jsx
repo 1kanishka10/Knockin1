@@ -846,7 +846,7 @@ export default function GuardHome() {
     e?.preventDefault?.()
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
-      setOtpError(`Incorrect OTP. Demo OTP is ${SIMULATED_OTP}.`)
+      setOtpError('Incorrect OTP. Please try again.')
       return
     }
     persistVisit({ verifyOtp: true })
@@ -1282,7 +1282,6 @@ export default function GuardHome() {
         <GuardOtpStep
           phone={sanitizePhoneDigits(phone)}
           visitorName={name.trim()}
-          simulatedOtp={SIMULATED_OTP}
           isGeneral={isGeneral}
           otpInput={otpInput}
           otpTranscript={otpTranscript}

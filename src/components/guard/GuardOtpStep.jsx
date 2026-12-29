@@ -20,7 +20,6 @@ function scrollFocusedIntoView(event) {
 export default function GuardOtpStep({
   phone,
   visitorName,
-  simulatedOtp,
   isGeneral,
   otpInput,
   otpTranscript,
@@ -72,10 +71,9 @@ export default function GuardOtpStep({
 
         <div className="text-center">
           <p className="text-base font-bold text-[#0B1F3A]">Please Tell the OTP</p>
-          <p className="text-xs text-[#0B1F3A]/70 mt-0.5">
-            Demo OTP: <strong className="tabular-nums">{simulatedOtp}</strong>
-            {isGeneral ? ' · Mandatory for General visits' : ''}
-          </p>
+          {isGeneral && (
+            <p className="text-xs text-[#0B1F3A]/70 mt-0.5">Mandatory for General visits</p>
+          )}
         </div>
 
         {otpTranscript && (

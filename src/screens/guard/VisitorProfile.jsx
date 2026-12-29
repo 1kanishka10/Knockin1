@@ -245,7 +245,7 @@ export default function VisitorProfile() {
     if (!visitor) return
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
-      setOtpError(`Incorrect OTP. Demo OTP is ${SIMULATED_OTP}.`)
+      setOtpError('Incorrect OTP. Please try again.')
       return
     }
     setActionBusy(true)
@@ -492,12 +492,12 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="w-full rounded-[10px] border-2 border-[#93C5FD] bg-[#DCEEFF] py-2 text-xs font-bold text-[#0B1F3A] disabled:opacity-50"
                       >
-                        Verify OTP (Demo: {SIMULATED_OTP})
+                        Verify OTP
                       </button>
                     ) : (
                       <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-2">
                         <p className="text-xs font-medium text-[#0B1F3A]/80">
-                          Demo OTP: <strong className="tabular-nums">{SIMULATED_OTP}</strong>
+                          Enter the 6-digit OTP provided by the visitor.
                         </p>
                         <input
                           type="text"
