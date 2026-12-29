@@ -163,7 +163,7 @@ export default function GuardShell({
                 onClick={handleRefreshClick}
                 disabled={refreshing}
                 aria-label="Refresh Shift Status"
-                className="shrink-0 rounded-[10px] border-2 border-[#FFD700] bg-[#FFD700] text-[#0B1F3A] font-bold text-sm px-3 py-1 leading-none hover:brightness-95 active:scale-95 transition disabled:opacity-60"
+                className="shrink-0 rounded-[10px] border-2 border-[#16a34a] bg-[#16a34a] text-white font-bold text-sm px-3 py-1 leading-none hover:brightness-95 active:scale-95 transition disabled:opacity-60"
               >
                 {refreshing ? '…' : justRefreshed ? '✓' : '↻'}
               </button>
