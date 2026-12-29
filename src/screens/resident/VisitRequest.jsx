@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import SignOutButton from '../../components/SignOutButton.jsx'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { BellIcon, ClipboardIcon, PhoneIcon } from '../../components/AppIcons.jsx'
+import AppShell from '../../components/AppShell.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import { useLanguage } from '../../context/languageHelpers.js'
 import {
@@ -17,10 +18,11 @@ import {
   getHouseStatusBadgeClass,
 } from '../../utils/residentFormat.js'
 
-const PHOTO_REFRESH_MS = 45 * 60 * 1000 // Refresh signed URL before 60-min expiry
+const PHOTO_REFRESH_MS = 45 * 60 * 1000
 
 export default function VisitRequest() {
   const { visitId } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { lang, t, trErr } = useLanguage()
 
@@ -68,7 +70,6 @@ export default function VisitRequest() {
         if (cancelled) return
         setVisit(updated)
         setPendingConfirm(null)
-        // Clear feedback banner if household status or gate status moved on via another device/guard
         setFeedback((prev) => {
           if (!prev) return null
           const updatedHouse = (updated?.houses || []).find((h) => h.houseId === userHouseId)
@@ -157,7 +158,6 @@ export default function VisitRequest() {
 
   const isGeneral = visit?.visitType === 'general'
   const myHouse = (visit?.houses || []).find((h) => h.houseId === user?.houseId) || null
-  // Only allow responding while the visitor is still waiting at the gate
   const canRespond = Boolean(!isGeneral && myHouse && visit?.gateStatus === 'waiting')
 
   async function submitResponse(status) {
@@ -191,7 +191,6 @@ export default function VisitRequest() {
 
   function handleActionClick(status) {
     if (!canRespond || responding) return
-    // Ask confirmation before changing a previously submitted response
     if (myHouse && myHouse.status !== 'pending' && myHouse.status !== status) {
       setPendingConfirm(status)
       return
@@ -199,35 +198,52 @@ export default function VisitRequest() {
     submitResponse(status)
   }
 
-  const showPhoto = Boolean(photoPath && photoState.path === photoPath && photoState.url && !photoState.failed)
+  const showPhoto = Boolean(
+    photoPath && photoState.path === photoPath && photoState.url && !photoState.failed,
+  )
   const photoFailed = Boolean(photoPath && photoState.path === photoPath && photoState.failed)
 
-  return (
-    <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col">
-      <header className="relative overflow-hidden bg-[#0B1F3A] px-4 pt-3.5 pb-12 rounded-b-[2rem] shadow-lg shadow-[#0B1F3A]/15">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-14 -right-12 h-44 w-44 rounded-full bg-[#38BDF8]/20 blur-2xl"
-        />
-        <div className="relative flex items-center gap-2.5 pr-28 min-h-9">
-          <Link
-            to="/resident"
-            aria-label={t('common.back')}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 active:scale-[0.97] transition"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-          </Link>
-          <h1 className="text-lg font-extrabold text-[#BAE6FD] leading-tight truncate">
-            {t('vr.title')}
-          </h1>
-        </div>
-      </header>
+  const navItems = [
+    { id: 'visits', label: t('nav.res.visits'), icon: ClipboardIcon },
+    { id: 'guard', label: t('nav.res.callGuard'), icon: PhoneIcon },
+    { id: 'alerts', label: t('nav.res.alerts'), icon: BellIcon },
+  ]
 
-      <div className="relative -mt-6 px-3.5 pb-8 flex flex-col gap-3.5">
+  const subtitleParts = []
+  if (user?.flatLabel) subtitleParts.push(`${t('common.flat')} ${user.flatLabel}`)
+  if (user?.societyName) subtitleParts.push(user.societyName)
+
+  return (
+    <AppShell
+      user={user}
+      title={t('vr.title')}
+      subtitle={subtitleParts.join(' · ') || t('role.resident')}
+      navItems={navItems}
+      activeNav="visits"
+      onSelectNav={(id) => navigate('/resident', { state: { tab: id } })}
+    >
+      <div className="p-4 pb-8 flex flex-col gap-3.5">
+        <Link
+          to="/resident"
+          className="self-start inline-flex items-center gap-1 text-xs font-semibold text-[#0C6BA3] hover:underline focus-ring rounded"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-3.5 w-3.5"
+            aria-hidden="true"
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span>{t('vr.backHome')}</span>
+        </Link>
+
         {loading && (
-          <p className="rounded-2xl bg-white border border-[#BAE6FD] px-4 py-6 text-sm font-medium text-[#334E6F] text-center shadow-sm">
+          <p className="rounded-2xl bg-white border border-[#CFE0F0] px-4 py-8 text-xs font-medium text-[#475E7B] text-center">
             {t('vr.loading')}
           </p>
         )}
@@ -235,7 +251,7 @@ export default function VisitRequest() {
         {error && (
           <div
             role="alert"
-            className="rounded-2xl bg-red-50 border border-red-400 px-4 py-3 text-sm font-bold text-red-800 shadow-sm"
+            className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#991B1B]"
           >
             {trErr(error.raw, error.fallback)}
           </div>
@@ -245,15 +261,14 @@ export default function VisitRequest() {
           <p
             role="status"
             aria-live="polite"
-            className="rounded-2xl bg-emerald-50 border border-emerald-300 px-4 py-2.5 text-sm font-bold text-emerald-900"
+            className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3.5 py-2.5 text-xs font-medium text-[#065F46]"
           >
             {t('vr.responseSaved', { status: formatHouseStatus(feedback, t) })}
           </p>
         )}
 
         {!loading && visit && (
-          <section className="rounded-2xl bg-white border border-[#BAE6FD] p-4 shadow-md shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
-            {/* Compact hero row so actions stay above the fold on mobile */}
+          <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-4">
             <div className="flex items-start gap-3.5">
               <div className="flex flex-col items-center gap-1 shrink-0">
                 {showPhoto ? (
@@ -261,19 +276,19 @@ export default function VisitRequest() {
                     src={photoState.url}
                     alt={visit.visitorName}
                     onError={() => setPhotoState({ path: photoPath, url: null, failed: true })}
-                    className="w-24 h-24 object-cover rounded-2xl border-2 border-[#BAE6FD] shadow-sm"
+                    className="w-20 h-20 object-cover rounded-2xl border border-[#CFE0F0]"
                   />
                 ) : (
                   <div
                     role="img"
                     aria-label={visit.visitorName || t('vr.noPhoto')}
-                    className="w-24 h-24 rounded-2xl border-2 border-[#BAE6FD] bg-[#E0F2FE] flex items-center justify-center shrink-0"
+                    className="w-20 h-20 rounded-2xl border border-[#CFE0F0] bg-[#EBF3FA] flex items-center justify-center shrink-0"
                   >
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 64 64"
                       fill="none"
-                      className="h-3/5 w-3/5 text-[#0284C7]"
+                      className="h-3/5 w-3/5 text-[#0C6BA3]"
                     >
                       <circle cx="32" cy="22" r="11" fill="currentColor" />
                       <path d="M12 54c0-11 9-18 20-18s20 7 20 18v2H12v-2Z" fill="currentColor" />
@@ -284,7 +299,7 @@ export default function VisitRequest() {
                   <button
                     type="button"
                     onClick={() => setPhotoRetryTick((n) => n + 1)}
-                    className="text-[11px] font-bold text-[#0284C7] underline"
+                    className="text-[11px] font-semibold text-[#0C6BA3] underline"
                   >
                     {t('vr.photoRetry')}
                   </button>
@@ -292,44 +307,39 @@ export default function VisitRequest() {
               </div>
 
               <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                <h2 className="text-lg font-extrabold text-[#0B1F3A] leading-tight break-words">
+                <h2 className="text-base font-bold text-[#0B1F3A] leading-tight break-words">
                   {visit.visitorName}
                 </h2>
-                <p className="text-sm font-semibold text-[#334E6F] break-words">
-                  {visit.purpose}
-                </p>
+                <p className="text-xs font-medium text-[#475E7B] break-words">{visit.purpose}</p>
 
                 {visit.visitorPhone ? (
                   <a
                     href={`tel:${visit.visitorPhone}`}
-                    className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F0F7FF] border border-[#BAE6FD] px-2.5 py-1 text-xs font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] transition tabular-nums"
+                    className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#EBF3FA] border border-[#CFE0F0] px-2.5 py-1 text-[11px] font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] transition tabular-nums"
                   >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 text-[#0284C7]">
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
-                    </svg>
-                    {visit.visitorPhone}
+                    <PhoneIcon className="h-3 w-3 text-[#0C6BA3]" />
+                    <span>{visit.visitorPhone}</span>
                   </a>
                 ) : (
-                  <span className="text-xs font-medium text-[#334E6F]">
+                  <span className="text-xs text-[#475E7B]">
                     {t('common.phone')}: {t('common.notProvided')}
                   </span>
                 )}
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   {isGeneral ? (
-                    <span className="inline-flex items-center rounded-full bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+                    <span className="inline-flex items-center rounded-full bg-[#EEF2FF] border border-[#C7D2FE] px-2 py-0.5 text-[10px] font-semibold text-[#3730A3]">
                       {t('rh.generalVisitor')}
                     </span>
                   ) : (
                     <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${getHouseStatusBadgeClass(myHouse?.status)}`}
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${getHouseStatusBadgeClass(myHouse?.status)}`}
                     >
                       {myHouse ? formatHouseStatus(myHouse.status, t) : t('vr.notLinked')}
                     </span>
                   )}
-
                   <span
-                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide ${getGateStatusBadgeClass(visit.gateStatus)}`}
+                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${getGateStatusBadgeClass(visit.gateStatus)}`}
                   >
                     {t(`status.${visit.gateStatus}`)}
                   </span>
@@ -338,49 +348,40 @@ export default function VisitRequest() {
             </div>
 
             {photoFailed && (
-              <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+              <p className="text-xs font-medium text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-xl px-3 py-2">
                 {t('vr.errPhoto')}
               </p>
             )}
 
             {isGeneral && (
-              <p className="rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2.5 text-xs font-semibold text-indigo-900">
+              <p className="rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] px-3 py-2.5 text-xs font-medium text-[#3730A3]">
                 {t('vr.generalInfo')}
               </p>
             )}
 
-            {/* Response controls when waiting at the gate */}
             {canRespond && (
-              <div className="flex flex-col gap-2.5 pt-1 border-t border-[#E0F2FE]">
-                <div>
-                  <label
-                    htmlFor="resident-note"
-                    className="block text-xs font-bold text-[#334E6F] mb-1"
-                  >
-                    {t('vr.noteLabel')}
-                  </label>
+              <div className="flex flex-col gap-2.5 pt-3 border-t border-[#EBF3FA]">
+                <label className="flex flex-col gap-1">
+                  <span className="text-xs font-semibold text-[#0B1F3A]">{t('vr.noteLabel')}</span>
                   <input
-                    id="resident-note"
                     type="text"
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}
                     placeholder={t('vr.notePlaceholder')}
                     maxLength={200}
                     disabled={responding}
-                    className="w-full rounded-xl border border-[#BAE6FD] bg-[#F8FBFF] px-3 py-2 text-sm text-[#0B1F3A] placeholder:text-slate-400 focus:border-[#0284C7] focus:outline-none focus:ring-2 focus:ring-[#7DD3FC]"
+                    className="w-full rounded-xl border border-[#CFE0F0] bg-[#F8FBFE] px-3 py-2 text-xs text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0C6BA3]/15"
                   />
-                </div>
+                </label>
 
                 {pendingConfirm && (
                   <div
                     role="alertdialog"
                     aria-label={t('vr.changeConfirmTitle')}
-                    className="rounded-xl bg-amber-50 border border-amber-300 p-3 flex flex-col gap-2"
+                    className="rounded-xl bg-[#FFFBEB] border border-[#FDE68A] p-3 flex flex-col gap-2"
                   >
-                    <p className="text-xs font-extrabold text-amber-900">
-                      {t('vr.changeConfirmTitle')}
-                    </p>
-                    <p className="text-xs font-medium text-amber-900">
+                    <p className="text-xs font-bold text-[#92400E]">{t('vr.changeConfirmTitle')}</p>
+                    <p className="text-xs text-[#92400E]">
                       {t('vr.changeConfirmBody', {
                         current: formatHouseStatus(myHouse?.status, t),
                         next: formatHouseStatus(pendingConfirm, t),
@@ -391,7 +392,7 @@ export default function VisitRequest() {
                         type="button"
                         onClick={() => setPendingConfirm(null)}
                         disabled={responding}
-                        className="flex-1 min-h-10 rounded-xl bg-white border border-slate-300 px-3 py-1.5 text-xs font-bold text-[#0B1F3A]"
+                        className="flex-1 min-h-9 rounded-lg bg-white border border-[#CFE0F0] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]"
                       >
                         {t('common.cancel')}
                       </button>
@@ -399,7 +400,7 @@ export default function VisitRequest() {
                         type="button"
                         onClick={() => submitResponse(pendingConfirm)}
                         disabled={responding}
-                        className="flex-1 min-h-10 rounded-xl bg-[#0B1F3A] px-3 py-1.5 text-xs font-bold text-white"
+                        className="flex-1 min-h-9 rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-xs font-semibold text-white"
                       >
                         {t('vr.confirmChange')}
                       </button>
@@ -412,7 +413,7 @@ export default function VisitRequest() {
                     type="button"
                     onClick={() => handleActionClick('approved')}
                     disabled={responding}
-                    className="min-h-12 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 active:scale-[0.98] transition disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-[#0B1F3A] px-3 py-2 text-sm font-semibold text-white hover:bg-[#153055] active:scale-[0.98] transition focus-ring disabled:opacity-50"
                   >
                     {t('vr.accept')}
                   </button>
@@ -420,7 +421,7 @@ export default function VisitRequest() {
                     type="button"
                     onClick={() => handleActionClick('rejected')}
                     disabled={responding}
-                    className="min-h-12 rounded-xl bg-red-600 px-3 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-red-700 active:scale-[0.98] transition disabled:opacity-50"
+                    className="min-h-11 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2] active:scale-[0.98] transition focus-ring disabled:opacity-50"
                   >
                     {t('vr.decline')}
                   </button>
@@ -430,7 +431,7 @@ export default function VisitRequest() {
                   type="button"
                   onClick={() => handleActionClick('unexpected')}
                   disabled={responding}
-                  className="min-h-11 w-full rounded-xl bg-amber-50 border border-amber-400 px-3 py-2 text-sm font-bold text-amber-900 hover:bg-amber-100 active:scale-[0.99] transition disabled:opacity-50"
+                  className="min-h-10 w-full rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs font-semibold text-[#92400E] hover:bg-[#FEF3C7] active:scale-[0.99] transition focus-ring disabled:opacity-50"
                 >
                   {t('vr.unexpected')}
                 </button>
@@ -438,88 +439,97 @@ export default function VisitRequest() {
             )}
 
             {!isGeneral && myHouse && visit.gateStatus !== 'waiting' && (
-              <p className="rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3 py-2 text-xs font-semibold text-[#334E6F]">
+              <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-3 py-2 text-xs font-medium text-[#475E7B]">
                 {t('vr.closedNotice', { status: t(`status.${visit.gateStatus}`) })}
               </p>
             )}
 
-            {/* Structured visit metadata */}
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-xl bg-[#F8FBFF] border border-[#E0F2FE] p-3 text-xs">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] p-3 text-xs">
               {user?.flatLabel && (
                 <div>
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.yourFlat')}</dt>
-                  <dd className="font-bold text-[#0B1F3A]">{user.flatLabel}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.yourFlat')}</dt>
+                  <dd className="font-semibold text-[#0B1F3A] mt-0.5">{user.flatLabel}</dd>
                 </div>
               )}
               <div>
-                <dt className="font-semibold text-[#334E6F]">{t('vr.requestedAt')}</dt>
-                <dd className="font-bold text-[#0B1F3A]">{formatDateTime(visit.createdAt, lang)}</dd>
+                <dt className="font-medium text-[#475E7B]">{t('vr.requestedAt')}</dt>
+                <dd className="font-semibold text-[#0B1F3A] mt-0.5 tabular-nums">
+                  {formatDateTime(visit.createdAt, lang)}
+                </dd>
               </div>
               {visit.company && (
                 <div>
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.companyLabel')}</dt>
-                  <dd className="font-bold text-[#0B1F3A] break-words">{visit.company}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.companyLabel')}</dt>
+                  <dd className="font-semibold text-[#0B1F3A] mt-0.5 break-words">
+                    {visit.company}
+                  </dd>
                 </div>
               )}
               {visit.vehicleNumber && (
                 <div>
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.vehicleLabel')}</dt>
-                  <dd className="font-bold text-[#0B1F3A] break-words">{visit.vehicleNumber}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.vehicleLabel')}</dt>
+                  <dd className="font-semibold text-[#0B1F3A] mt-0.5 break-words">
+                    {visit.vehicleNumber}
+                  </dd>
                 </div>
               )}
               {visit.inAt && (
                 <div>
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.enteredAt')}</dt>
-                  <dd className="font-bold text-emerald-800">{formatDateTime(visit.inAt, lang)}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.enteredAt')}</dt>
+                  <dd className="font-semibold text-[#065F46] mt-0.5 tabular-nums">
+                    {formatDateTime(visit.inAt, lang)}
+                  </dd>
                 </div>
               )}
               {visit.outAt && (
                 <div>
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.exitedAt')}</dt>
-                  <dd className="font-bold text-[#334E6F]">{formatDateTime(visit.outAt, lang)}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.exitedAt')}</dt>
+                  <dd className="font-semibold text-[#475E7B] mt-0.5 tabular-nums">
+                    {formatDateTime(visit.outAt, lang)}
+                  </dd>
                 </div>
               )}
               {myHouse?.respondedAt && (
                 <div className="col-span-2">
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.respondedAt')}</dt>
-                  <dd className="font-bold text-[#0B1F3A]">{formatDateTime(myHouse.respondedAt, lang)}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.respondedAt')}</dt>
+                  <dd className="font-semibold text-[#0B1F3A] mt-0.5 tabular-nums">
+                    {formatDateTime(myHouse.respondedAt, lang)}
+                  </dd>
                 </div>
               )}
               {myHouse?.note && (
                 <div className="col-span-2">
-                  <dt className="font-semibold text-[#334E6F]">{t('vr.yourNote')}</dt>
-                  <dd className="font-bold text-[#0B1F3A] break-words">{myHouse.note}</dd>
+                  <dt className="font-medium text-[#475E7B]">{t('vr.yourNote')}</dt>
+                  <dd className="font-semibold text-[#0B1F3A] mt-0.5 break-words">
+                    {myHouse.note}
+                  </dd>
                 </div>
               )}
             </dl>
           </section>
         )}
 
-        <section className="rounded-2xl bg-white border border-[#BAE6FD] p-3.5 shadow-sm flex flex-col gap-2.5">
+        <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold text-[#0B1F3A]">
-              {t('vr.callGuard')}
-            </h2>
+            <h2 className="text-sm font-bold text-[#0B1F3A]">{t('vr.callGuard')}</h2>
             {guardsError && (
               <button
                 type="button"
                 onClick={loadGuards}
-                className="text-xs font-bold text-[#0284C7] hover:underline"
+                className="text-xs font-semibold text-[#0C6BA3] hover:underline"
               >
                 {t('common.retry')}
               </button>
             )}
           </div>
           {guardsLoading ? (
-            <p className="text-xs font-medium text-[#334E6F]">{t('common.loading')}</p>
+            <p className="text-xs text-[#475E7B]">{t('common.loading')}</p>
           ) : guardsError ? (
-            <p role="alert" className="text-xs font-bold text-red-700">
+            <p role="alert" className="text-xs font-medium text-[#991B1B]">
               {t('vr.errGuardLoad')}
             </p>
           ) : guards.length === 0 ? (
-            <p className="text-xs font-medium text-[#334E6F]">
-              {t('vr.noGuard')}
-            </p>
+            <p className="text-xs text-[#475E7B]">{t('vr.noGuard')}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {guards.map((guard) => (
@@ -527,22 +537,25 @@ export default function VisitRequest() {
                   {guard.phone ? (
                     <a
                       href={`tel:${guard.phone}`}
-                      className="flex min-h-12 items-center gap-3 rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-2 hover:bg-[#BAE6FD] active:scale-[0.99] transition"
+                      className="flex min-h-12 items-center gap-3 rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] px-3 py-2.5 hover:bg-[#DCEBFA] transition focus-ring"
                     >
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-white">
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
-                        </svg>
+                      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-white">
+                        <PhoneIcon className="w-4 h-4" />
                       </span>
                       <div className="min-w-0 flex-1 leading-tight">
-                        <p className="text-sm font-extrabold text-[#0B1F3A] truncate">{guard.name}</p>
-                        <p className="text-xs font-semibold text-[#0284C7] truncate">
-                          {guard.gateName} · <span className="text-[#334E6F] tabular-nums">{guard.phone}</span>
+                        <p className="text-sm font-semibold text-[#0B1F3A] truncate">
+                          {guard.name}
+                        </p>
+                        <p className="text-xs text-[#475E7B] truncate mt-0.5">
+                          {guard.gateName} ·{' '}
+                          <span className="font-medium text-[#0B1F3A] tabular-nums">
+                            {guard.phone}
+                          </span>
                         </p>
                       </div>
                     </a>
                   ) : (
-                    <span className="block rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3 py-2 text-xs font-medium text-[#334E6F]">
+                    <span className="block rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-3 py-2.5 text-xs text-[#475E7B]">
                       {guard.name} ({guard.gateName}) — {t('common.phoneUnavailable')}
                     </span>
                   )}
@@ -551,17 +564,7 @@ export default function VisitRequest() {
             </ul>
           )}
         </section>
-
-        <div className="flex flex-col gap-2.5 pt-1">
-          <Link
-            to="/resident"
-            className="flex min-h-11 w-full items-center justify-center rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-4 py-2 text-sm font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
-          >
-            {t('vr.backHome')}
-          </Link>
-          <SignOutButton />
-        </div>
       </div>
-    </main>
+    </AppShell>
   )
 }

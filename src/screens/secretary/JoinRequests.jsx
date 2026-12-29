@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { CalendarIcon, KeyIcon, RefreshIcon, UsersIcon } from '../../components/AppIcons.jsx'
+import AppShell from '../../components/AppShell.jsx'
 import ShareSocietyCode from '../../components/ShareSocietyCode.jsx'
-import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import { useLanguage } from '../../context/languageHelpers.js'
-import { getSignedPhotoUrl, listJoinRequests, respondToJoin } from '../../services/index.js'
+import {
+  getSignedPhotoUrl,
+  listJoinRequests,
+  removeSocietyMember,
+  respondToJoin,
+} from '../../services/index.js'
 
 function MemberPhoto({ path, alt }) {
   const [url, setUrl] = useState(null)
@@ -29,20 +35,34 @@ function MemberPhoto({ path, alt }) {
     <img
       src={url}
       alt={alt}
-      className="w-24 h-24 object-cover rounded-2xl border-2 border-[#7DD3FC] bg-white shadow-sm"
+      className="w-16 h-16 object-cover rounded-xl border border-[#CFE0F0] bg-[#EBF3FA] shrink-0"
     />
   )
 }
 
+function getStatusBadgeClass(status) {
+  switch (status) {
+    case 'approved':
+      return 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+    case 'rejected':
+      return 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+    default:
+      return 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+  }
+}
+
 export default function JoinRequests() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { t, trErr } = useLanguage()
   const societyId = user?.societyId
+  const [activeView, setActiveView] = useState('requests') // 'requests' | 'code'
   const [statusFilter, setStatusFilter] = useState('pending')
   const [requests, setRequests] = useState([])
   const [notes, setNotes] = useState({})
   const [loading, setLoading] = useState(true)
   const [actingId, setActingId] = useState(null)
+  const [confirmRemoveUserId, setConfirmRemoveUserId] = useState(null)
   const [error, setError] = useState(null)
   const [feedback, setFeedback] = useState(null)
 
@@ -114,192 +134,280 @@ export default function JoinRequests() {
     }
   }
 
+  async function handleRemoveMember(req) {
+    setActingId(req.id)
+    setError(null)
+    setFeedback(null)
+    try {
+      await removeSocietyMember({ societyId, userId: req.userId })
+      setConfirmRemoveUserId(null)
+      setFeedback('secJoin.feedbackRemoved')
+      await loadRequests()
+    } catch (err) {
+      setError({ raw: err?.message, fallback: 'secJoin.errRemoveMember' })
+      setConfirmRemoveUserId(null)
+    } finally {
+      setActingId(null)
+    }
+  }
+
+  const navItems = [
+    { id: 'requests', label: t('nav.sec.joinRequests'), icon: UsersIcon },
+    { id: 'shifts', label: t('nav.sec.guardShifts'), icon: CalendarIcon },
+    { id: 'code', label: t('nav.sec.societyCode'), icon: KeyIcon },
+  ]
+
+  function handleSelectNav(id) {
+    if (id === 'shifts') {
+      navigate('/secretary/guard-shifts')
+      return
+    }
+    setActiveView(id)
+  }
+
+  const subtitle = user?.societyName
+    ? `${t('role.secretary')} · ${user.societyName}`
+    : t('role.secretary')
+
   return (
-    <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col">
-      <header className="relative overflow-hidden bg-[#0B1F3A] px-5 pt-8 pb-16 rounded-b-[2.5rem] shadow-xl shadow-[#0B1F3A]/15">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 -right-14 h-52 w-52 rounded-full bg-[#38BDF8]/20 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 -left-14 h-48 w-48 rounded-full bg-[#7DD3FC]/15 blur-2xl"
-        />
-        <div className="relative mx-auto w-full max-w-2xl flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-3.5">
-            <div className="inline-flex shrink-0 items-center justify-center rounded-2xl bg-white px-3.5 py-2 shadow-md ring-2 ring-[#7DD3FC]/50">
-              <img
-                src="/knockin-logo.png"
-                alt="Knockin"
-                className="h-10 sm:h-12 w-auto max-w-[160px] object-contain"
-              />
+    <AppShell
+      user={user}
+      subtitle={subtitle}
+      navItems={navItems}
+      activeNav={activeView}
+      onSelectNav={handleSelectNav}
+    >
+      <div className="p-4 pb-8 flex flex-col gap-4">
+        {activeView === 'code' ? (
+          <>
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">
+                {t('nav.sec.societyCode')}
+              </h2>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              {t('secJoin.title')}
-            </h1>
-          </div>
+            <ShareSocietyCode
+              societyId={societyId}
+              societyName={user?.societyName}
+              societyCode={user?.societyCode}
+              allowRegenerate
+            />
+          </>
+        ) : (
+          <>
+            {/* Section Header */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">
+                  {t('secJoin.title')}
+                </h2>
+                <p className="text-xs text-[#475E7B] mt-0.5 leading-relaxed">
+                  {t('secJoin.subtitle')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadRequests}
+                disabled={loading}
+                aria-label={t('common.refresh')}
+                title={t('common.refresh')}
+                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring disabled:opacity-50"
+              >
+                <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
 
-          {user?.societyName && (
-            <p className="self-start rounded-full bg-white/15 border border-[#7DD3FC]/40 px-4 py-1.5 text-base sm:text-lg font-semibold text-white">
-              {t('common.society')}: {user.societyName}
-            </p>
-          )}
-        </div>
-      </header>
+            {/* Compact Join Code Card */}
+            <ShareSocietyCode
+              societyId={societyId}
+              societyName={user?.societyName}
+              societyCode={user?.societyCode}
+              allowRegenerate
+            />
 
-      <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
-        <div className="[&>div]:rounded-[1.75rem] [&>div]:bg-white [&>div]:border [&>div]:border-[#BAE6FD] [&>div]:p-5 [&>div]:shadow-xl [&>div]:shadow-[#0B1F3A]/10 [&>div]:flex [&>div]:flex-col [&>div]:gap-3.5 [&_p:not([role=alert])]:text-lg [&_p:not([role=alert])]:font-semibold [&_p:not([role=alert])]:text-[#0B1F3A] [&_strong]:inline-block [&_strong]:rounded-xl [&_strong]:bg-[#E0F2FE] [&_strong]:px-3 [&_strong]:py-1 [&_strong]:text-xl [&_strong]:font-extrabold [&_strong]:tracking-wider [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_button]:min-h-14 [&_button]:flex-1 [&_button]:rounded-2xl [&_button]:bg-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-white [&_button:hover]:bg-[#132F55] [&_a]:flex [&_a]:min-h-14 [&_a]:flex-1 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-2xl [&_a]:bg-[#E0F2FE] [&_a]:border-2 [&_a]:border-[#7DD3FC] [&_a]:px-5 [&_a]:py-3 [&_a]:text-lg [&_a]:font-bold [&_a]:text-[#0B1F3A] [&_a:hover]:bg-[#BAE6FD]">
-          <ShareSocietyCode societyName={user?.societyName} societyCode={user?.societyCode} />
-        </div>
-
-        <nav className="flex flex-col gap-3">
-          <Link
-            to="/secretary/guard-shifts"
-            className="flex min-h-14 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
-          >
-            {t('secJoin.guardShifts')}
-          </Link>
-          <SignOutButton />
-        </nav>
-
-        <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
-          <label className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="text-lg font-bold text-[#0B1F3A] shrink-0">
-              {t('secJoin.statusLabel')}
-            </span>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              disabled={loading}
-              className="min-h-14 flex-1 rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
-            >
-              <option value="pending">{t('status.pending')}</option>
-              <option value="approved">{t('status.approved')}</option>
-              <option value="rejected">{t('status.rejected')}</option>
-              <option value="all">{t('status.all')}</option>
-            </select>
-            <button
-              type="button"
-              onClick={loadRequests}
-              disabled={loading}
-              className="min-h-14 rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {t('common.refresh')}
-            </button>
-          </label>
-
-          {feedback && (
-            <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
-              {t(feedback)}
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
-            >
-              {trErr(error.raw, error.fallback)}
-            </p>
-          )}
-
-          {loading ? (
-            <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              {t('secJoin.loading')}
-            </p>
-          ) : requests.length === 0 ? (
-            <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              {statusFilter === 'all'
-                ? t('secJoin.empty')
-                : t('secJoin.emptyFiltered', { status: t(`status.${statusFilter}`) })}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {requests.map((req) => {
-                const isSelf = req.userId === user?.id
-                const isBusy = actingId === req.id
-                return (
-                  <li
-                    key={req.id}
-                    className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 sm:p-5 flex flex-col gap-3"
+            {/* Requests Card */}
+            <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-3.5">
+              {/* Clean Filter Segmented Tabs */}
+              <div
+                role="tablist"
+                aria-label={t('secJoin.statusLabel')}
+                className="grid grid-cols-4 gap-1 rounded-xl bg-[#EBF3FA] p-1 border border-[#CFE0F0]"
+              >
+                {['pending', 'approved', 'rejected', 'all'].map((status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    role="tab"
+                    aria-selected={statusFilter === status}
+                    onClick={() => setStatusFilter(status)}
+                    className={`rounded-lg py-1.5 px-1 text-[11px] font-semibold truncate transition focus-ring ${
+                      statusFilter === status
+                        ? 'bg-[#0B1F3A] text-white shadow-xs'
+                        : 'text-[#475E7B] hover:text-[#0B1F3A]'
+                    }`}
                   >
-                    <div className="flex gap-4 items-start">
-                      {req.photoPath && <MemberPhoto path={req.photoPath} alt={req.name} />}
-                      <div className="flex-1 min-w-0 flex flex-col gap-1">
-                        <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
-                          <strong>{req.name}</strong>
-                        </p>
-                        <p className="text-base font-bold text-[#0284C7] flex flex-wrap items-center gap-2">
-                          <span>({t(`role.${req.requestedRole}`)})</span>
-                          {req.status === 'pending' ? (
-                            <span className="inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-extrabold text-white">
-                              {t(`status.${req.status}`)}
-                            </span>
-                          ) : (
-                            <span>— {t(`status.${req.status}`)}</span>
-                          )}
-                        </p>
-                        {req.phone && (
-                          <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                            {t('common.phone')}: {req.phone}
-                          </p>
-                        )}
-                        {req.block && req.flat && (
-                          <p className="text-base sm:text-lg font-semibold text-[#0B1F3A]">
-                            {t('common.flat')}: {req.block}-{req.flat}
-                          </p>
-                        )}
-                        {req.residentsCount != null && (
-                          <p className="text-base font-medium text-[#334E6F]">
-                            {t('secJoin.residentsCount', { count: req.residentsCount })}
-                          </p>
-                        )}
-                        {req.note && (
-                          <p className="text-base font-medium text-[#0B1F3A]">
-                            {t('common.note')}: {req.note}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+                    {t(`status.${status}`)}
+                  </button>
+                ))}
+              </div>
 
-                    {!isSelf && (
-                      <div className="flex flex-col gap-3 pt-1">
-                        <input
-                          type="text"
-                          placeholder={t('common.optionalNote')}
-                          value={notes[req.id] || ''}
-                          onChange={(e) =>
-                            setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
-                          }
-                          disabled={isBusy}
-                          className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-3 text-lg font-semibold text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:font-medium focus:border-[#0B1F3A] focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
-                        />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => handleRespond(req.id, 'approve')}
-                            disabled={isBusy || req.status === 'approved'}
-                            className="min-h-14 rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            {isBusy ? t('common.saving') : t('secJoin.approve')}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRespond(req.id, 'reject')}
-                            disabled={isBusy || req.status === 'rejected'}
-                            className="min-h-14 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] active:scale-[0.99] transition disabled:opacity-45 disabled:cursor-not-allowed"
-                          >
-                            {isBusy ? t('common.saving') : t('secJoin.reject')}
-                          </button>
+              {feedback && (
+                <p
+                  role="status"
+                  className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-medium text-[#065F46]"
+                >
+                  {t(feedback)}
+                </p>
+              )}
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
+                >
+                  {trErr(error.raw, error.fallback)}
+                </p>
+              )}
+
+              {loading ? (
+                <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-4 py-6 text-xs font-medium text-[#475E7B] text-center">
+                  {t('secJoin.loading')}
+                </p>
+              ) : requests.length === 0 ? (
+                <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-4 py-6 text-xs font-medium text-[#475E7B] text-center">
+                  {statusFilter === 'all'
+                    ? t('secJoin.empty')
+                    : t('secJoin.emptyFiltered', { status: t(`status.${statusFilter}`) })}
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {requests.map((req) => {
+                    const isSelf = req.userId === user?.id
+                    const isBusy = actingId === req.id
+                    return (
+                      <li
+                        key={req.id}
+                        className="rounded-xl bg-[#F8FBFE] border border-[#CFE0F0] p-3.5 flex flex-col gap-3"
+                      >
+                        <div className="flex gap-3 items-start">
+                          {req.photoPath && <MemberPhoto path={req.photoPath} alt={req.name} />}
+                          <div className="flex-1 min-w-0 flex flex-col gap-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-sm font-bold text-[#0B1F3A] break-words">
+                                {req.name}
+                              </p>
+                              <span
+                                className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getStatusBadgeClass(req.status)}`}
+                              >
+                                {t(`status.${req.status}`)}
+                              </span>
+                            </div>
+
+                            <p className="text-xs font-medium text-[#0C6BA3]">
+                              {t(`role.${req.requestedRole}`)}
+                            </p>
+
+                            {req.phone && (
+                              <p className="text-xs text-[#475E7B] tabular-nums">
+                                {t('common.phone')}: {req.phone}
+                              </p>
+                            )}
+                            {req.block && req.flat && (
+                              <p className="text-xs font-medium text-[#0B1F3A]">
+                                {t('common.flat')}: {req.block}-{req.flat}
+                              </p>
+                            )}
+                            {req.residentsCount != null && (
+                              <p className="text-xs text-[#475E7B]">
+                                {t('secJoin.residentsCount', { count: req.residentsCount })}
+                              </p>
+                            )}
+                            {req.note && (
+                              <p className="text-xs text-[#475E7B]">
+                                {t('common.note')}: {req.note}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+
+                        {!isSelf && (
+                          <div className="flex flex-col gap-2 pt-2 border-t border-[#EBF3FA]">
+                            {req.status === 'approved' ? (
+                              confirmRemoveUserId === req.userId ? (
+                                <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-2.5 flex flex-col gap-2">
+                                  <p className="text-xs font-medium text-[#991B1B]">
+                                    {t('secJoin.removeMemberConfirm', { name: req.name })}
+                                  </p>
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setConfirmRemoveUserId(null)}
+                                      disabled={isBusy}
+                                      className="min-h-8 rounded-lg bg-white border border-[#CFE0F0] px-2.5 py-1 text-xs font-semibold text-[#0B1F3A]"
+                                    >
+                                      {t('common.cancel')}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveMember(req)}
+                                      disabled={isBusy}
+                                      className="min-h-8 rounded-lg bg-[#B91C1C] px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                                    >
+                                      {isBusy ? t('common.removing') : t('secJoin.removeMember')}
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmRemoveUserId(req.userId)}
+                                  disabled={isBusy}
+                                  className="min-h-9 w-full rounded-xl bg-white border border-[#FECACA] px-3 py-1.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEF2F2] transition focus-ring disabled:opacity-50"
+                                >
+                                  {t('secJoin.removeMember')}
+                                </button>
+                              )
+                            ) : (
+                              <>
+                                <input
+                                  type="text"
+                                  placeholder={t('common.optionalNote')}
+                                  value={notes[req.id] || ''}
+                                  onChange={(e) =>
+                                    setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
+                                  }
+                                  disabled={isBusy}
+                                  className="min-h-9 w-full rounded-lg border border-[#CFE0F0] bg-white px-3 py-1.5 text-xs font-medium text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:outline-none focus:ring-2 focus:ring-[#0C6BA3]/15 disabled:opacity-60"
+                                />
+                                <div className="grid grid-cols-2 gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRespond(req.id, 'approve')}
+                                    disabled={isBusy}
+                                    className="min-h-10 rounded-xl bg-[#0B1F3A] px-3 py-2 text-xs font-semibold text-white hover:bg-[#153055] active:scale-[0.99] transition focus-ring disabled:opacity-45"
+                                  >
+                                    {isBusy ? t('common.saving') : t('secJoin.approve')}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRespond(req.id, 'reject')}
+                                    disabled={isBusy || req.status === 'rejected'}
+                                    className="min-h-10 rounded-xl bg-white border border-[#CFE0F0] px-3 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#991B1B] active:scale-[0.99] transition focus-ring disabled:opacity-45"
+                                  >
+                                    {isBusy ? t('common.saving') : t('secJoin.reject')}
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
       </div>
-    </main>
+    </AppShell>
   )
 }

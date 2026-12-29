@@ -457,6 +457,80 @@ export async function saveVisitor({
 }
 
 /**
+ * Send a real 6-digit SMS OTP to a visitor via POST /api/send-visitor-otp.
+ * Accepts either { visitorId } (saved profile) or { societyId, phone } (new visitor).
+ */
+export async function sendVisitorOtp({ visitorId = null, societyId = null, phone = null } = {}) {
+  const client = requireSupabase()
+  const { data: sessionData, error: sessionError } = await client.auth.getSession()
+  const token = sessionData?.session?.access_token
+  if (sessionError || !token) {
+    throw new Error('Please sign in again to send visitor OTP.')
+  }
+
+  const res = await fetch('/api/send-visitor-otp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ visitorId, societyId, phone }),
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data?.error || 'Could not send OTP SMS.')
+    err.retryAfterSeconds = data?.retryAfterSeconds ?? null
+    throw err
+  }
+  return {
+    sent: Boolean(data?.sent),
+    maskedPhone: data?.maskedPhone || '',
+    expiresInSeconds: data?.expiresInSeconds || 300,
+    cooldownSeconds: data?.cooldownSeconds || 30,
+  }
+}
+
+/**
+ * Verify a visitor's real 6-digit SMS OTP via POST /api/verify-visitor-otp.
+ * Server marks public.visitors.otp_verified = true when visitorId is provided.
+ */
+export async function verifyVisitorOtp({
+  visitorId = null,
+  societyId = null,
+  phone = null,
+  code,
+}) {
+  const client = requireSupabase()
+  const { data: sessionData, error: sessionError } = await client.auth.getSession()
+  const token = sessionData?.session?.access_token
+  if (sessionError || !token) {
+    throw new Error('Please sign in again to verify visitor OTP.')
+  }
+
+  const res = await fetch('/api/verify-visitor-otp', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ visitorId, societyId, phone, code }),
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data?.verified) {
+    throw new Error(data?.error || 'Invalid or expired OTP code.')
+  }
+
+  return {
+    verified: true,
+    visitorId: data?.visitorId || visitorId,
+    otpVerified: Boolean(data?.otpVerified),
+    otpVerifiedAt: data?.otpVerifiedAt || null,
+  }
+}
+
+/**
  * Mark a saved visitor as OTP-verified via the mark_visitor_otp_verified RPC.
  * Restricted by the database to the guard currently on shift.
  *

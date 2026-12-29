@@ -281,6 +281,44 @@ export async function joinSociety({
  *   }>
  * }>}
  */
+export async function cancelMyJoinRequest() {
+  const client = requireSupabase()
+  const { data, error } = await client.rpc('cancel_my_join_request')
+  if (error) {
+    throw new Error(error.message || 'Could not cancel join request.')
+  }
+  return { cancelled: Boolean(data?.cancelled) }
+}
+
+export async function regenerateSocietyCode({ societyId }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+  const { data, error } = await client.rpc('regenerate_society_code', {
+    p_society_id: societyId,
+  })
+  if (error) {
+    throw new Error(error.message || 'Could not regenerate join code.')
+  }
+  return {
+    societyId: data?.societyId || societyId,
+    societyCode: data?.societyCode || '',
+  }
+}
+
+export async function removeSocietyMember({ societyId, userId }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+  if (!userId) throw new Error('Member user ID is required.')
+  const { data, error } = await client.rpc('remove_society_member', {
+    p_society_id: societyId,
+    p_user_id: userId,
+  })
+  if (error) {
+    throw new Error(error.message || 'Could not remove member.')
+  }
+  return { removed: Boolean(data?.removed), userId: data?.userId || userId }
+}
+
 export async function listJoinRequests({ societyId, status = 'pending' }) {
   const client = requireSupabase()
 
@@ -512,14 +550,36 @@ export async function listApprovedMembers({ societyId }) {
  *   }
  * }>}
  */
-export async function appointGuard({ societyId, userId, shift, gateName = 'Main Gate' }) {
+export async function appointGuard({
+  societyId,
+  userId,
+  shift,
+  gateName = 'Main Gate',
+  shiftStartTime = null,
+  shiftEndTime = null,
+}) {
   const client = requireSupabase()
 
   if (!societyId) throw new Error('Society ID is required.')
   if (!userId) throw new Error('Select an approved member.')
-  const validShifts = ['morning', 'evening', 'day', 'night']
+  const validShifts = ['morning', 'evening', 'day', 'night', 'custom']
   if (!validShifts.includes(shift)) {
-    throw new Error('Choose a valid shift slot (day/night for 2 shifts, or morning/evening/night for 3 shifts).')
+    throw new Error('Choose a valid shift slot or custom time.')
+  }
+
+  let formattedStart = null
+  let formattedEnd = null
+  if (shift === 'custom') {
+    const startClean = String(shiftStartTime || '').trim()
+    const endClean = String(shiftEndTime || '').trim()
+    if (!/^\d{2}:\d{2}$/.test(startClean) || !/^\d{2}:\d{2}$/.test(endClean)) {
+      throw new Error('Enter valid shift times in HH:MM format.')
+    }
+    if (startClean === endClean) {
+      throw new Error('Shift start time and end time must be different.')
+    }
+    formattedStart = `${startClean}:00`
+    formattedEnd = `${endClean}:00`
   }
 
   const { data, error } = await client.rpc('appoint_guard', {
@@ -527,6 +587,8 @@ export async function appointGuard({ societyId, userId, shift, gateName = 'Main 
     p_user_id: userId,
     p_shift: shift,
     p_gate_name: String(gateName || '').trim() || 'Main Gate',
+    p_shift_start_time: formattedStart,
+    p_shift_end_time: formattedEnd,
   })
 
   if (error) {

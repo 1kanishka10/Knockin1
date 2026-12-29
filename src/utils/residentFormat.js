@@ -7,7 +7,7 @@ export function formatHouseStatus(status, t) {
     case 'rejected':
       return t('status.declined')
     case 'unexpected':
-      return t('status.unexpected')
+      return t('status.unexpectedLong')
     default:
       return t('status.waitingForResponse')
   }
@@ -16,24 +16,24 @@ export function formatHouseStatus(status, t) {
 export function getHouseStatusBadgeClass(status) {
   switch (status) {
     case 'approved':
-      return 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+      return 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
     case 'rejected':
-      return 'bg-red-100 text-red-800 border border-red-300'
+      return 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
     case 'unexpected':
-      return 'bg-amber-100 text-amber-900 border border-amber-400'
+      return 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]'
     default:
-      return 'bg-amber-50 text-amber-900 border border-amber-300'
+      return 'bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]'
   }
 }
 
 export function getGateStatusBadgeClass(gateStatus) {
   switch (gateStatus) {
     case 'in':
-      return 'bg-emerald-600 text-white border border-emerald-700'
+      return 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
     case 'out':
-      return 'bg-slate-100 text-slate-700 border border-slate-300'
+      return 'bg-[#F3F7FB] text-[#475E7B] border border-[#CFE0F0]'
     default:
-      return 'bg-[#E0F2FE] text-[#0B1F3A] border border-[#7DD3FC]'
+      return 'bg-[#EBF3FA] text-[#0B1F3A] border border-[#CFE0F0]'
   }
 }
 

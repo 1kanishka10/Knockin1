@@ -26,11 +26,6 @@ function getCameraErrorMessage(err, t, trErr) {
   return trErr(err?.message, 'cam.errOpen')
 }
 
-/**
- * Unstyled live camera capture component.
- * Stops every media track immediately after capture, on cancel, on pagehide,
- * and on unmount — including if the user leaves before getUserMedia resolves.
- */
 export default function LiveCamera({
   label,
   facingMode = 'user',
@@ -80,7 +75,6 @@ export default function LiveCamera({
     }
   }, [])
 
-  // Unmount and pagehide cleanup only (never tied to previewUrl).
   useEffect(() => {
     mountedRef.current = true
     const handlePageHide = () => stopCamera(false)
@@ -92,7 +86,6 @@ export default function LiveCamera({
     }
   }, [stopCamera])
 
-  // Attach stream once the <video> element mounts.
   useEffect(() => {
     if (cameraOpen && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current
@@ -136,7 +129,6 @@ export default function LiveCamera({
         }
       }
 
-      // If unmounted or cancelled while permission prompt was open, stop immediately.
       if (!mountedRef.current || requestIdRef.current !== requestId) {
         stopStreamTracks(stream)
         return
@@ -172,7 +164,6 @@ export default function LiveCamera({
       return
     }
 
-    // Draw frame synchronously, then stop all camera tracks immediately.
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
     stopCamera(true)
 
@@ -192,13 +183,13 @@ export default function LiveCamera({
   }
 
   return (
-    <section className="rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] p-4 sm:p-5 flex flex-col gap-3.5">
-      <span className="text-lg font-bold text-[#0B1F3A]">{resolvedLabel}</span>
+    <section className="rounded-xl border border-[#CFE0F0] bg-[#F8FBFE] p-3.5 flex flex-col gap-3">
+      <span className="text-xs font-semibold text-[#0B1F3A]">{resolvedLabel}</span>
 
       {cameraOpen && (
-        <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-3">
           {showFaceGuide ? (
-            <div className="relative mx-auto w-full max-w-sm aspect-[3/4] overflow-hidden rounded-3xl border-4 border-[#0B1F3A] bg-[#0B1F3A] shadow-lg">
+            <div className="relative mx-auto w-full max-w-[260px] aspect-[3/4] overflow-hidden rounded-2xl border border-[#CFE0F0] bg-[#0B1F3A]">
               <video
                 ref={videoRef}
                 autoPlay
@@ -208,10 +199,10 @@ export default function LiveCamera({
               />
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-6"
+                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-5"
               >
-                <div className="h-[68%] w-[68%] rounded-full border-4 border-dashed border-[#BAE6FD] shadow-[0_0_0_9999px_rgba(11,31,58,0.35)]" />
-                <p className="relative mt-4 rounded-full bg-[#0B1F3A]/80 px-4 py-1 text-center text-sm font-bold text-white backdrop-blur-xs">
+                <div className="h-[66%] w-[68%] rounded-full border-2 border-dashed border-[#DCEBFA] shadow-[0_0_0_9999px_rgba(11,31,58,0.35)]" />
+                <p className="relative mt-3 rounded-full bg-[#0B1F3A]/80 px-3 py-1 text-center text-[11px] font-medium text-white">
                   {t('cam.faceGuideHint')}
                 </p>
               </div>
@@ -222,43 +213,24 @@ export default function LiveCamera({
               autoPlay
               playsInline
               muted
-              className="w-full max-w-sm rounded-2xl border-2 border-[#0B1F3A] mx-auto bg-[#0B1F3A]"
+              className="w-full rounded-xl border border-[#CFE0F0] bg-[#0B1F3A]"
             />
           )}
 
-          <div className="flex flex-col gap-2.5 sm:flex-row">
+          <div className="flex gap-2">
             <button
               type="button"
               onClick={handleCapturePhoto}
               disabled={disabled}
-              className={
-                showFaceGuide
-                  ? 'flex min-h-16 flex-1 items-center justify-center gap-2.5 rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-extrabold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed'
-                  : 'min-h-14 flex-1 rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed'
-              }
+              className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white hover:bg-[#153055] transition focus-ring disabled:opacity-50"
             >
-              {showFaceGuide && (
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-6 w-6 shrink-0"
-                >
-                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
-                  <circle cx="12" cy="13" r="3" />
-                </svg>
-              )}
               <span>{t('cam.capture')}</span>
             </button>
             <button
               type="button"
               onClick={() => stopCamera(true)}
               disabled={disabled}
-              className="min-h-14 sm:w-auto rounded-2xl bg-white border-2 border-[#0B1F3A]/30 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#E0F2FE] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-11 rounded-xl bg-white border border-[#CFE0F0] px-4 py-2 text-sm font-semibold text-[#0B1F3A] hover:bg-[#EBF3FA] transition focus-ring disabled:opacity-50"
             >
               {t('cam.cancel')}
             </button>
@@ -267,21 +239,17 @@ export default function LiveCamera({
       )}
 
       {!cameraOpen && previewUrl && (
-        <div className="flex flex-col gap-3.5 items-center">
+        <div className="flex flex-col gap-3 items-center">
           <img
             src={previewUrl}
             alt={resolvedAlt}
-            className={
-              showFaceGuide
-                ? 'w-full max-w-xs aspect-[3/4] object-cover rounded-3xl border-4 border-[#0B1F3A] shadow-lg mx-auto'
-                : 'w-44 h-44 object-cover rounded-2xl border-2 border-[#0B1F3A] mx-auto shadow-sm'
-            }
+            className="w-36 h-36 object-cover rounded-2xl border border-[#CFE0F0] shadow-xs"
           />
           <button
             type="button"
             onClick={handleOpenCamera}
             disabled={disabled || opening}
-            className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-10 w-full rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] px-4 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] transition focus-ring disabled:opacity-50"
           >
             {opening ? t('cam.opening') : t('cam.retake')}
           </button>
@@ -293,7 +261,7 @@ export default function LiveCamera({
           type="button"
           onClick={handleOpenCamera}
           disabled={disabled || opening}
-          className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-11 w-full rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] px-4 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] transition focus-ring disabled:opacity-50"
         >
           {opening ? t('cam.opening') : t('cam.open')}
         </button>
@@ -302,7 +270,7 @@ export default function LiveCamera({
       {cameraError && (
         <p
           role="alert"
-          className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
+          className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
         >
           {cameraError}
         </p>

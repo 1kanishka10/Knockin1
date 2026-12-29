@@ -17,7 +17,6 @@ const HINGLISH_WORDS = new Set([
   'pe',
   'aur',
   'ya',
-  'ke',
   'liye',
   'wala',
   'wale',
@@ -36,7 +35,6 @@ const HINGLISH_WORDS = new Set([
   'unhe',
   'unka',
   'unki',
-  'unka',
   'kaam',
   'ghar',
   'flat',
@@ -61,10 +59,6 @@ const HINGLISH_WORDS = new Set([
   'saaman',
 ])
 
-/**
- * Detect whether the speaker used Hindi/Hinglish ('hi-IN') or English ('en-IN')
- * from a transcript produced by Web Speech API (hi-IN).
- */
 export function detectSpeakerLanguage(transcript) {
   const clean = String(transcript || '').trim()
   if (!clean) return 'hi-IN'
@@ -85,21 +79,21 @@ export function detectSpeakerLanguage(transcript) {
   return hindiHits >= 1 ? 'hi-IN' : 'en-IN'
 }
 
-/**
- * Check which required visitor fields are missing.
- */
-export function getMissingVisitorFields({ name, phone, occupation, visitType, houses }, speakerLang = 'en-IN') {
+export function getMissingVisitorFields(
+  { name, phone, occupation, visitType, houses },
+  speakerLang = 'en-IN',
+) {
   const isHi = String(speakerLang || '').toLowerCase().startsWith('hi')
   const missing = []
 
   if (!String(name || '').trim()) {
-    missing.push(isHi ? 'नाम' : 'Visitor Name')
+    missing.push(isHi ? 'नाम' : 'visitor name')
   }
   if (sanitizePhoneDigits(phone).length !== 10) {
-    missing.push(isHi ? '10 अंकों का फ़ोन नंबर' : '10-Digit Phone Number')
+    missing.push(isHi ? '10 अंकों का फ़ोन नंबर' : '10-digit phone number')
   }
   if (!String(occupation || '').trim()) {
-    missing.push(isHi ? 'काम या उद्देश्य' : 'Occupation / Purpose')
+    missing.push(isHi ? 'काम या कारण' : 'occupation or purpose')
   }
 
   const hasValidHouse =
@@ -108,7 +102,7 @@ export function getMissingVisitorFields({ name, phone, occupation, visitType, ho
     houses.some((h) => String(h?.block || '').trim() && String(h?.flat || '').trim())
 
   if (visitType !== 'general' && !hasValidHouse) {
-    missing.push(isHi ? 'फ़्लैट नंबर या जनरल' : 'Flat or General')
+    missing.push(isHi ? 'फ़्लैट नंबर या सामान्य' : 'flat number or General')
   }
 
   return missing
@@ -118,94 +112,14 @@ export function buildMissingPrompt(missingFields, speakerLang = 'en-IN') {
   const isHi = String(speakerLang || '').toLowerCase().startsWith('hi')
   if (!missingFields || missingFields.length === 0) return ''
   if (isHi) {
-    return `कृपया बताइए: ${missingFields.join(', ')}`
+    return `कृपया बताइए: ${missingFields.join(', ')}।`
   }
-  return `Please tell: ${missingFields.join(', ')}`
-}
-
-function parseTimeToMinutes(timeStr) {
-  const parts = String(timeStr || '').trim().split(':')
-  const h = Number(parts[0])
-  const m = Number(parts[1] || 0)
-  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
-    return null
-  }
-  return h * 60 + m
-}
-
-function getCurrentIstMinutes(now = new Date()) {
-  try {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    }).formatToParts(now)
-    const hour = Number(parts.find((p) => p.type === 'hour')?.value)
-    const minute = Number(parts.find((p) => p.type === 'minute')?.value)
-    if (Number.isFinite(hour) && Number.isFinite(minute)) {
-      return (hour % 24) * 60 + minute
-    }
-  } catch {
-    // Fallback to UTC+05:30 offset.
-  }
-  const istMs = now.getTime() + (now.getTimezoneOffset() + 330) * 60000
-  const ist = new Date(istMs)
-  return ist.getHours() * 60 + ist.getMinutes()
-}
-
-/**
- * Determine whether the guard is currently on shift based on actual assigned
- * shift times (IST), including shifts that cross midnight.
- * Falls back to the server-provided flag if no timed shift rows exist.
- */
-export function isCurrentlyOnShift(shifts, fallbackOnShift = false, now = new Date()) {
-  if (!Array.isArray(shifts) || shifts.length === 0) {
-    return Boolean(fallbackOnShift)
-  }
-
-  const activeShifts = shifts.filter((s) => s && s.isActive)
-  if (activeShifts.length === 0) {
-    return false
-  }
-
-  const nowMinutes = getCurrentIstMinutes(now)
-  const nowMs = now.getTime()
-  let evaluatedAny = false
-
-  for (const shift of activeShifts) {
-    const startMin = parseTimeToMinutes(shift.shiftStartTime)
-    const endMin = parseTimeToMinutes(shift.shiftEndTime)
-    if (startMin !== null && endMin !== null) {
-      evaluatedAny = true
-      if (startMin === endMin) {
-        return true
-      }
-      if (startMin < endMin) {
-        if (nowMinutes >= startMin && nowMinutes < endMin) return true
-      } else if (nowMinutes >= startMin || nowMinutes < endMin) {
-        // Overnight shift crossing midnight (e.g. 22:00 - 06:00 or 18:00 - 06:00)
-        return true
-      }
-      continue
-    }
-
-    if (shift.shiftStart && shift.shiftEnd) {
-      const startMs = Date.parse(shift.shiftStart)
-      const endMs = Date.parse(shift.shiftEnd)
-      if (Number.isFinite(startMs) && Number.isFinite(endMs)) {
-        evaluatedAny = true
-        if (nowMs >= startMs && nowMs < endMs) return true
-      }
-    }
-  }
-
-  return evaluatedAny ? false : Boolean(fallbackOnShift)
+  return `Please provide: ${missingFields.join(', ')}.`
 }
 
 export function formatShiftSummary(shifts, t) {
   if (!Array.isArray(shifts) || shifts.length === 0) {
-    return t ? t('gui.noShiftSet') : 'No Shift Set'
+    return t ? t('shift.noShiftSet') : 'No shift set'
   }
   const active = shifts.find((s) => s.isActive) || shifts[0]
   if (active.shiftStartTime && active.shiftEndTime) {
@@ -214,7 +128,7 @@ export function formatShiftSummary(shifts, t) {
   if (active.shiftStart && active.shiftEnd) {
     return `${active.shiftStart} – ${active.shiftEnd}`
   }
-  return active.gateName || (t ? t('gui.shiftSetFallback') : 'Shift Set')
+  return active.gateName || (t ? t('shift.shiftSet') : 'Shift set')
 }
 
 function formatTime12(timeStr) {
@@ -224,14 +138,13 @@ function formatTime12(timeStr) {
   if (!Number.isFinite(h) || !Number.isFinite(m)) return timeStr
   const suffix = h >= 12 ? 'PM' : 'AM'
   const hour12 = h % 12 === 0 ? 12 : h % 12
-  return m === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
+  return m === 0 ? `${hour12}:00 ${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
 export function formatShortDateTime(value, lang = 'en') {
   if (!value) return ''
   try {
-    const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
-    return new Date(value).toLocaleString(locale, {
+    return new Date(value).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
       hour: '2-digit',
       minute: '2-digit',
       day: '2-digit',
@@ -242,18 +155,8 @@ export function formatShortDateTime(value, lang = 'en') {
   }
 }
 
-export function translateOccupation(value, t) {
-  const clean = String(value || '').trim()
-  if (!clean) return ''
-  const match = OCCUPATION_OPTIONS.find((opt) => opt.toLowerCase() === clean.toLowerCase())
-  if (match && typeof t === 'function') {
-    return t(`occ.${match}`)
-  }
-  return clean
-}
-
-export function formatDestinationShort(visitType, houses) {
-  if (visitType === 'general') return 'General'
+export function formatDestinationShort(visitType, houses, generalLabel = 'General') {
+  if (visitType === 'general') return generalLabel
   const valid = (houses || [])
     .map((h) => ({
       block: String(h?.block || '').trim().toUpperCase(),

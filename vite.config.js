@@ -3,18 +3,19 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-function readJsonBody(req) {
+function readRawAndJsonBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = []
     req.on('data', (chunk) => chunks.push(chunk))
     req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8').trim()
-      if (!raw) {
-        resolve({})
+      const raw = Buffer.concat(chunks).toString('utf8')
+      const trimmed = raw.trim()
+      if (!trimmed) {
+        resolve({ rawBody: raw, body: {} })
         return
       }
       try {
-        resolve(JSON.parse(raw))
+        resolve({ rawBody: raw, body: JSON.parse(trimmed) })
       } catch (err) {
         reject(err)
       }
@@ -57,6 +58,18 @@ function localApiDevPlugin(mode) {
         'VAPID_PRIVATE_KEY',
         'VAPID_SUBJECT',
         'CRON_SECRET',
+        'SEND_SMS_HOOK_SECRET',
+        'OTP_HASH_SECRET',
+        'SMS_PROVIDER',
+        'TEXTBEE_API_KEY',
+        'TEXTBEE_DEVICE_ID',
+        'TWOFACTOR_API_KEY',
+        'TWOFACTOR_TEMPLATE_NAME',
+        'FAST2SMS_API_KEY',
+        'FAST2SMS_ROUTE',
+        'TWILIO_ACCOUNT_SID',
+        'TWILIO_AUTH_TOKEN',
+        'TWILIO_FROM_NUMBER',
       ]
       for (const key of serverKeys) {
         if (!process.env[key] && loaded[key]) {
@@ -68,6 +81,9 @@ function localApiDevPlugin(mode) {
         '/api/parse-voice': '/api/parse-voice.js',
         '/api/send-push': '/api/send-push.js',
         '/api/cleanup-old-data': '/api/cleanup-old-data.js',
+        '/api/sms-hook': '/api/sms-hook.js',
+        '/api/send-visitor-otp': '/api/send-visitor-otp.js',
+        '/api/verify-visitor-otp': '/api/verify-visitor-otp.js',
       }
 
       server.middlewares.use(async (req, res, next) => {
@@ -80,7 +96,9 @@ function localApiDevPlugin(mode) {
 
         const wrappedRes = attachVercelResponseHelpers(res)
         try {
-          req.body = await readJsonBody(req)
+          const parsed = await readRawAndJsonBody(req)
+          req.rawBody = parsed.rawBody
+          req.body = parsed.body
         } catch {
           wrappedRes.status(400).json({ error: 'Invalid JSON request body.' })
           return
