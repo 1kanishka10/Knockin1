@@ -12,7 +12,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 // Display incoming Web Push gate-entry alerts even when the app is closed.
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'KnockIn',
+    title: 'Knockin',
     body: 'New gate entry request.',
     data: { url: '/resident' },
   }

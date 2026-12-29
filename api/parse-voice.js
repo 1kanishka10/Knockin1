@@ -126,8 +126,10 @@ function normalizeParsedOutput(raw) {
 
   return {
     name: cleanNullableString(data.name),
+    nameHi: cleanNullableString(data.nameHi),
     phone: normalizeParsedPhone(data.phone),
     occupation: cleanNullableString(data.occupation),
+    occupationHi: cleanNullableString(data.occupationHi),
     visitType,
     houses: visitType === 'houses' ? houses : [],
   }
@@ -228,15 +230,20 @@ const SYSTEM_INSTRUCTION = [
   '   - If one or more specific flats/houses are mentioned (e.g. "A 302", "A-302 aur B-104", "block B flat 104"), set visitType to "houses" and list each as { block: uppercase Roman wing/block, flat: flat number }.',
   '   - If the visit is clearly for the society in general / common area (e.g. "general", "society", "water tanker", "clubhouse", "garden", "office", "tanker", "common area", "mandir"), set visitType to "general" and houses to [].',
   '   - If NO destination is mentioned at all, set visitType to null and houses to [].',
-  '7. Return strictly valid JSON matching the requested schema.',
+  '7. nameHi and occupationHi (for Hindi voice read-back ONLY):',
+  '   - nameHi: Devanagari Hindi spelling of name, or null if name is null.',
+  '   - occupationHi: concise natural Devanagari Hindi phrase for occupation (e.g. "डिलीवरी", "प्लंबर", "इलेक्ट्रीशियन", "पानी का टैंकर", "मेहमान"), or null if occupation is null.',
+  '8. Return strictly valid JSON matching the requested schema.',
 ].join('\n')
 
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
     name: { type: 'STRING', nullable: true },
+    nameHi: { type: 'STRING', nullable: true },
     phone: { type: 'STRING', nullable: true },
     occupation: { type: 'STRING', nullable: true },
+    occupationHi: { type: 'STRING', nullable: true },
     visitType: { type: 'STRING', nullable: true, enum: ['houses', 'general'] },
     houses: {
       type: 'ARRAY',

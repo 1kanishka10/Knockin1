@@ -21,6 +21,7 @@ import {
 } from '../../services/index.js'
 import { getVisitorBadge, isReturnVisit } from '../../utils/visitorStatus.js'
 import {
+  buildReadbackSpeech,
   extractDigitsFromSpeech,
   getSpeechErrorMessage,
   getSpeechRecognitionConstructor,
@@ -29,6 +30,19 @@ import {
 } from '../../utils/speech.js'
 
 const SIMULATED_OTP = '123456'
+const READ_ALOUD_STORAGE_KEY = 'knockin_read_aloud'
+
+function getInitialReadAloudPreference() {
+  if (typeof window === 'undefined') return true
+  try {
+    const stored = window.localStorage.getItem(READ_ALOUD_STORAGE_KEY)
+    if (stored === 'false') return false
+    if (stored === 'true') return true
+  } catch {
+    // Ignore storage errors.
+  }
+  return true
+}
 
 function formatShiftTime(shift) {
   if (shift.shiftStartTime && shift.shiftEndTime) {
@@ -113,21 +127,6 @@ function getVisitDecisionSummary(visit) {
       ? 'Waiting for remaining flat(s). Alert: a flat reported "Wasn\'t expecting this".'
       : 'Waiting for a resident to accept before marking IN.',
   }
-}
-
-function buildReadbackMessage({ name, phone, occupation, destination, isGeneral }) {
-  const spacedPhone = phone.replace(/\s+/g, '').split('').join(' ')
-  const otpPrompt = isGeneral
-    ? 'This is a general visit. Phone verification by OTP is required.'
-    : 'Do you want to verify the phone number by OTP?'
-  return [
-    'Please confirm these visitor details.',
-    `Name: ${name}.`,
-    `Phone: ${spacedPhone}.`,
-    `Occupation: ${occupation}.`,
-    `Destination: ${destination}.`,
-    otpPrompt,
-  ].join(' ')
 }
 
 function formatDateTime(value) {
@@ -237,6 +236,7 @@ export default function GuardHome() {
 
   // Voice capture & parsing
   const [language, setLanguage] = useState('hi-IN')
+  const [spokenLanguage, setSpokenLanguage] = useState('hi-IN')
   const [listening, setListening] = useState(false)
   const [transcript, setTranscript] = useState('')
   const [parsing, setParsing] = useState(false)
@@ -244,8 +244,10 @@ export default function GuardHome() {
 
   // Editable visitor details (never pre-filled with invented values)
   const [name, setName] = useState('')
+  const [nameHi, setNameHi] = useState(null)
   const [phone, setPhone] = useState('')
   const [occupation, setOccupation] = useState('')
+  const [occupationHi, setOccupationHi] = useState(null)
   const [visitType, setVisitType] = useState('') // '' | 'houses' | 'general'
   const [houses, setHouses] = useState([{ block: '', flat: '' }])
 
@@ -255,7 +257,9 @@ export default function GuardHome() {
   const [cameraResetKey, setCameraResetKey] = useState(0)
 
   // Confirm / OTP / Save state
+  const [readAloudEnabled, setReadAloudEnabled] = useState(getInitialReadAloudPreference)
   const [speaking, setSpeaking] = useState(false)
+  const [readAloudSkipped, setReadAloudSkipped] = useState(false)
   const [otpInput, setOtpInput] = useState('')
   const [otpTranscript, setOtpTranscript] = useState('')
   const [otpListening, setOtpListening] = useState(false)
@@ -272,11 +276,24 @@ export default function GuardHome() {
   const recognitionRef = useRef(null)
   const otpRecognitionRef = useRef(null)
   const mountedRef = useRef(true)
+  const shouldKeepListeningRef = useRef(false)
+  const parseOnStopRef = useRef(false)
+  const restartTimerRef = useRef(null)
+  const baseTranscriptRef = useRef('')
+  const committedSessionTranscriptRef = useRef('')
+  const activeVoiceLangRef = useRef('hi-IN')
+  const readAloudRunIdRef = useRef(0)
 
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      shouldKeepListeningRef.current = false
+      parseOnStopRef.current = false
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current)
+        restartTimerRef.current = null
+      }
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort()
@@ -420,15 +437,92 @@ export default function GuardHome() {
     }
   }
 
+  function cancelVoiceListening() {
+    shouldKeepListeningRef.current = false
+    parseOnStopRef.current = false
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current)
+      restartTimerRef.current = null
+    }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort()
+      } catch {
+        // Ignore abort errors.
+      }
+      recognitionRef.current = null
+    }
+    committedSessionTranscriptRef.current = ''
+    setListening(false)
+  }
+
+  function finalizeStoppedVoiceSession() {
+    const capturedSession = committedSessionTranscriptRef.current.trim()
+    committedSessionTranscriptRef.current = ''
+    const fullTranscript = [baseTranscriptRef.current, capturedSession]
+      .filter(Boolean)
+      .join(' ')
+      .trim()
+    if (fullTranscript) {
+      setTranscript(fullTranscript)
+    }
+    setListening(false)
+    if (capturedSession) {
+      runParseTranscript(capturedSession, activeVoiceLangRef.current)
+    } else {
+      setVoiceError(
+        'No speech was detected. Please tap the mic and speak clearly, or enter the details by hand.',
+      )
+    }
+  }
+
   function stopVoiceListening() {
+    shouldKeepListeningRef.current = false
+    parseOnStopRef.current = true
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current)
+      restartTimerRef.current = null
+    }
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop()
       } catch {
-        // Ignore stop errors.
+        recognitionRef.current = null
+        parseOnStopRef.current = false
+        finalizeStoppedVoiceSession()
       }
+      return
     }
-    setListening(false)
+    parseOnStopRef.current = false
+    finalizeStoppedVoiceSession()
+  }
+
+  function toggleReadAloud(nextValue) {
+    const enabled = Boolean(nextValue)
+    setReadAloudEnabled(enabled)
+    try {
+      window.localStorage.setItem(READ_ALOUD_STORAGE_KEY, enabled ? 'true' : 'false')
+    } catch {
+      // Ignore storage errors.
+    }
+    if (!enabled) {
+      handleStopSpeaking()
+    }
+  }
+
+  function handleStopSpeaking() {
+    readAloudRunIdRef.current += 1
+    stopSpeaking()
+    setSpeaking(false)
+  }
+
+  function handleSkipReadAloud() {
+    handleStopSpeaking()
+    setReadAloudSkipped(true)
+    if (visitType === 'general') {
+      setOtpError(null)
+      setStep('otp')
+    }
   }
 
   function stopOtpListening() {
@@ -475,7 +569,7 @@ export default function GuardHome() {
     }
   }
 
-  async function runParseTranscript(textToParse) {
+  async function runParseTranscript(textToParse, parseLang = language) {
     const clean = String(textToParse || '').trim()
     if (!clean) {
       setVoiceError('No speech was detected. Tap the mic and speak clearly, or enter details by hand.')
@@ -491,23 +585,29 @@ export default function GuardHome() {
     try {
       const result = await parseVoice({
         transcript: clean,
-        language,
+        language: parseLang,
         societyId: user?.societyId || null,
       })
       if (!mountedRef.current) return
 
-      setName(result.name || '')
-      setPhone(result.phone || '')
-      setOccupation(result.occupation || '')
+      // Merge only explicitly spoken values; never erase already-captured details.
+      if (result.name) {
+        setName(result.name)
+        setNameHi(result.nameHi || null)
+      }
+      if (result.phone) {
+        setPhone(result.phone)
+      }
+      if (result.occupation) {
+        setOccupation(result.occupation)
+        setOccupationHi(result.occupationHi || null)
+      }
       if (result.visitType === 'general') {
         setVisitType('general')
         setHouses([{ block: '', flat: '' }])
       } else if (result.visitType === 'houses' && result.houses.length > 0) {
         setVisitType('houses')
         setHouses(result.houses.map((h) => ({ block: h.block || '', flat: h.flat || '' })))
-      } else {
-        setVisitType('')
-        setHouses([{ block: '', flat: '' }])
       }
 
       const hasDestinationDetails =
@@ -544,59 +644,62 @@ export default function GuardHome() {
     }
   }
 
-  function handleStartVoice() {
-    setVoiceError(null)
-    setFormError(null)
-
-    const SpeechRecognition = getSpeechRecognitionConstructor()
-    if (!SpeechRecognition) {
-      setVoiceError(
-        'Voice recognition is not supported in this browser. Open KnockIn in Android Chrome, or enter the details by hand.',
-      )
-      return
-    }
-
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort()
-      } catch {
-        // Ignore abort errors.
-      }
-      recognitionRef.current = null
-    }
+  function startRecognitionInstance(SpeechRecognition) {
+    if (!shouldKeepListeningRef.current || !mountedRef.current) return
 
     const recognition = new SpeechRecognition()
-    recognition.lang = language
-    recognition.continuous = false
+    recognition.lang = activeVoiceLangRef.current
+    recognition.continuous = true
     recognition.interimResults = true
     recognition.maxAlternatives = 1
 
-    let finalText = ''
-    let latestInterim = ''
-    let hadError = false
+    let instanceFinal = ''
+    let instanceInterim = ''
+    let fatalError = false
 
     recognition.onstart = () => {
       if (mountedRef.current) setListening(true)
     }
 
     recognition.onresult = (event) => {
-      let interim = ''
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+      let nextFinal = ''
+      let nextInterim = ''
+      for (let i = 0; i < event.results.length; i += 1) {
         const chunk = event.results[i][0]?.transcript || ''
         if (event.results[i].isFinal) {
-          finalText += `${chunk} `
+          nextFinal += `${chunk} `
         } else {
-          interim += chunk
+          nextInterim += `${chunk} `
         }
       }
-      latestInterim = interim.trim()
+      instanceFinal = nextFinal.trim()
+      instanceInterim = nextInterim.trim()
+      const combined = [
+        baseTranscriptRef.current,
+        committedSessionTranscriptRef.current,
+        instanceFinal,
+        instanceInterim,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
       if (mountedRef.current) {
-        setTranscript(`${finalText}${interim}`.trim())
+        setTranscript(combined)
       }
     }
 
     recognition.onerror = (event) => {
-      hadError = true
+      // Ignore pauses / silence so listening continues until the guard taps Stop.
+      if (event.error === 'no-speech' && shouldKeepListeningRef.current) {
+        return
+      }
+      fatalError = true
+      shouldKeepListeningRef.current = false
+      parseOnStopRef.current = false
+      if (restartTimerRef.current) {
+        clearTimeout(restartTimerRef.current)
+        restartTimerRef.current = null
+      }
       if (!mountedRef.current) return
       setListening(false)
       setVoiceError(getSpeechErrorMessage(event.error))
@@ -604,17 +707,43 @@ export default function GuardHome() {
 
     recognition.onend = () => {
       recognitionRef.current = null
-      if (!mountedRef.current) return
-      setListening(false)
+      const instanceText = [instanceFinal, instanceInterim].filter(Boolean).join(' ').trim()
+      if (instanceText) {
+        committedSessionTranscriptRef.current = [
+          committedSessionTranscriptRef.current,
+          instanceText,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .trim()
+      }
 
-      const captured = `${finalText} ${latestInterim}`.trim()
-      if (captured) {
-        setTranscript(captured)
-        runParseTranscript(captured)
-      } else if (!hadError) {
-        setVoiceError(
-          'No speech was detected. Please tap the mic and speak clearly, or enter the details by hand.',
-        )
+      if (!mountedRef.current) return
+
+      const fullTranscript = [baseTranscriptRef.current, committedSessionTranscriptRef.current]
+        .filter(Boolean)
+        .join(' ')
+        .trim()
+      if (fullTranscript) {
+        setTranscript(fullTranscript)
+      }
+
+      if (shouldKeepListeningRef.current && !fatalError) {
+        restartTimerRef.current = setTimeout(() => {
+          restartTimerRef.current = null
+          if (shouldKeepListeningRef.current && mountedRef.current) {
+            startRecognitionInstance(SpeechRecognition)
+          }
+        }, 150)
+        return
+      }
+
+      if (parseOnStopRef.current) {
+        parseOnStopRef.current = false
+        finalizeStoppedVoiceSession()
+      } else {
+        setListening(false)
+        committedSessionTranscriptRef.current = ''
       }
     }
 
@@ -623,9 +752,35 @@ export default function GuardHome() {
       recognition.start()
     } catch (err) {
       recognitionRef.current = null
+      shouldKeepListeningRef.current = false
+      parseOnStopRef.current = false
       setListening(false)
       setVoiceError(err?.message || 'Could not start the microphone. Please try again.')
     }
+  }
+
+  function handleStartVoice() {
+    setVoiceError(null)
+    setFormError(null)
+
+    const SpeechRecognition = getSpeechRecognitionConstructor()
+    if (!SpeechRecognition) {
+      setVoiceError(
+        'Voice recognition is not supported in this browser. Open Knockin in Android Chrome, or enter the details by hand.',
+      )
+      return
+    }
+
+    cancelVoiceListening()
+
+    activeVoiceLangRef.current = language
+    setSpokenLanguage(language)
+    baseTranscriptRef.current = transcript.trim()
+    committedSessionTranscriptRef.current = ''
+    shouldKeepListeningRef.current = true
+    parseOnStopRef.current = false
+    setListening(true)
+    startRecognitionInstance(SpeechRecognition)
   }
 
   function handlePhotoCapture(blob) {
@@ -653,17 +808,26 @@ export default function GuardHome() {
   }
 
   async function speakConfirmation() {
-    const destinationLabel = formatDestination(visitType, houses)
-    const message = buildReadbackMessage({
+    const runId = readAloudRunIdRef.current + 1
+    readAloudRunIdRef.current = runId
+    setReadAloudSkipped(false)
+
+    const { text, lang } = buildReadbackSpeech({
+      language: spokenLanguage,
       name: name.trim(),
+      nameHi,
       phone: phone.trim(),
       occupation: occupation.trim(),
-      destination: destinationLabel,
-      isGeneral: visitType === 'general',
+      occupationHi,
+      visitType,
+      houses,
     })
+
     setSpeaking(true)
-    await speakText(message, 'en-IN')
-    if (mountedRef.current) setSpeaking(false)
+    await speakText(text, lang, 1.2)
+    if (mountedRef.current && readAloudRunIdRef.current === runId) {
+      setSpeaking(false)
+    }
   }
 
   function handleProceedToConfirm(event) {
@@ -693,9 +857,14 @@ export default function GuardHome() {
       return
     }
 
-    stopVoiceListening()
+    cancelVoiceListening()
+    setReadAloudSkipped(false)
     setStep('confirm')
-    speakConfirmation()
+    if (readAloudEnabled) {
+      speakConfirmation()
+    } else {
+      handleStopSpeaking()
+    }
   }
 
   function handleStartOtpSpeech() {
@@ -974,15 +1143,18 @@ export default function GuardHome() {
   }
 
   function handleResetEntry() {
-    stopSpeaking()
-    stopVoiceListening()
+    handleStopSpeaking()
+    cancelVoiceListening()
     stopOtpListening()
     setStep('entry')
     setTranscript('')
+    baseTranscriptRef.current = ''
     setVoiceError(null)
     setName('')
+    setNameHi(null)
     setPhone('')
     setOccupation('')
+    setOccupationHi(null)
     setVisitType('')
     setHouses([{ block: '', flat: '' }])
     setPhotoBlob(null)
@@ -998,6 +1170,8 @@ export default function GuardHome() {
     setPushNotice(null)
     setProfileMatches([])
     setProfileMatchContext(null)
+    setReadAloudSkipped(false)
+    setSpokenLanguage(language)
   }
 
   const isGeneralVisit = visitType === 'general'
@@ -1222,7 +1396,12 @@ export default function GuardHome() {
                     </span>
                     <select
                       value={language}
-                      onChange={(e) => setLanguage(e.target.value)}
+                      onChange={(e) => {
+                        setLanguage(e.target.value)
+                        if (!transcript.trim()) {
+                          setSpokenLanguage(e.target.value)
+                        }
+                      }}
                       disabled={listening || parsing}
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
                     >
@@ -1288,14 +1467,14 @@ export default function GuardHome() {
 
                     {listening && (
                       <p className="w-full rounded-2xl bg-white border-2 border-[#0284C7] px-4 py-3 text-center text-base sm:text-lg font-bold text-[#0B1F3A]">
-                        Listening... Speak name, phone, occupation, and flat(s) or general.
+                        Listening... Keep speaking through pauses, then tap Stop to parse.
                       </p>
                     )}
 
                     {transcript && !listening && (
                       <button
                         type="button"
-                        onClick={() => runParseTranscript(transcript)}
+                        onClick={() => runParseTranscript(transcript, spokenLanguage)}
                         disabled={parsing}
                         className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
@@ -1335,7 +1514,10 @@ export default function GuardHome() {
                     <input
                       type="text"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value)
+                        setNameHi(null)
+                      }}
                       disabled={parsing || saving}
                       required
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -1363,7 +1545,10 @@ export default function GuardHome() {
                     <input
                       type="text"
                       value={occupation}
-                      onChange={(e) => setOccupation(e.target.value)}
+                      onChange={(e) => {
+                        setOccupation(e.target.value)
+                        setOccupationHi(null)
+                      }}
                       disabled={parsing || saving}
                       required
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
@@ -1477,13 +1662,35 @@ export default function GuardHome() {
                     </p>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={parsing || saving}
-                    className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
-                  >
-                    Review &amp; read aloud
-                  </button>
+                  <label className="flex items-center justify-between gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF] px-4 py-3 cursor-pointer">
+                    <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
+                      Read aloud on review
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={readAloudEnabled}
+                      onChange={(e) => toggleReadAloud(e.target.checked)}
+                      className="h-6 w-6 shrink-0 accent-[#0B1F3A]"
+                    />
+                  </label>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <button
+                      type="submit"
+                      disabled={parsing || saving}
+                      className="min-h-16 flex-1 rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                    >
+                      {readAloudEnabled ? 'Review & read aloud' : 'Review details'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetEntry}
+                      disabled={saving}
+                      className="min-h-16 sm:w-auto rounded-2xl bg-white border-2 border-[#0B1F3A]/30 px-6 py-4 text-xl font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Clear
+                    </button>
+                  </div>
                 </form>
               </section>
             )}
@@ -1527,6 +1734,18 @@ export default function GuardHome() {
                   </p>
                 )}
 
+                <label className="flex items-center justify-between gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF] px-4 py-3 cursor-pointer">
+                  <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
+                    Read aloud ({spokenLanguage.toLowerCase().startsWith('hi') ? 'Hindi' : 'English'})
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={readAloudEnabled}
+                    onChange={(e) => toggleReadAloud(e.target.checked)}
+                    className="h-6 w-6 shrink-0 accent-[#0B1F3A]"
+                  />
+                </label>
+
                 <div className="flex flex-col sm:flex-row gap-3">
                   <button
                     type="button"
@@ -1536,19 +1755,28 @@ export default function GuardHome() {
                   >
                     {speaking ? 'Speaking...' : 'Read aloud again'}
                   </button>
-                  {speaking && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopSpeaking()
-                        setSpeaking(false)
-                      }}
-                      className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition"
-                    >
-                      Stop speaking
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleStopSpeaking}
+                    disabled={!speaking}
+                    className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    Stop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSkipReadAloud}
+                    disabled={saving}
+                    className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A]/40 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Skip
+                  </button>
                 </div>
+                {readAloudSkipped && !speaking && (
+                  <p className="text-sm sm:text-base font-medium text-[#334E6F]">
+                    Read aloud skipped. Choose an option below to continue.
+                  </p>
+                )}
 
                 {formError && (
                   <p
@@ -1563,8 +1791,7 @@ export default function GuardHome() {
                   <button
                     type="button"
                     onClick={() => {
-                      stopSpeaking()
-                      setSpeaking(false)
+                      handleStopSpeaking()
                       setOtpError(null)
                       setStep('otp')
                     }}
@@ -1586,8 +1813,7 @@ export default function GuardHome() {
                   <button
                     type="button"
                     onClick={() => {
-                      stopSpeaking()
-                      setSpeaking(false)
+                      handleStopSpeaking()
                       setSavedVisitor(null)
                       setStep('entry')
                     }}

@@ -115,8 +115,8 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
       },
       manifest: {
-        name: 'KnockIn',
-        short_name: 'KnockIn',
+        name: 'Knockin',
+        short_name: 'Knockin',
         description: 'Voice-first society gate entry PWA',
         start_url: '/',
         display: 'standalone',

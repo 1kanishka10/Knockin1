@@ -334,13 +334,13 @@ export default async function handler(req, res) {
     }
   }
 
-  let title = `KnockIn: ${visit.visitor_name}`
+  let title = `Knockin: ${visit.visitor_name}`
   let messageBody = `${visit.purpose} is waiting at the gate. Tap to respond.`
   if (event === 'return_in') {
-    title = `KnockIn: ${visit.visitor_name} is IN`
+    title = `Knockin: ${visit.visitor_name} is IN`
     messageBody = `${visit.purpose} checked in at the gate.`
   } else if (event === 'return_out') {
-    title = `KnockIn: ${visit.visitor_name} is OUT`
+    title = `Knockin: ${visit.visitor_name} is OUT`
     messageBody = `${visit.purpose} left through the gate.`
   }
 
