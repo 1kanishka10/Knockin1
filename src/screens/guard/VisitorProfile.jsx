@@ -501,7 +501,7 @@ export default function VisitorProfile() {
                           setOtpError(null)
                         }}
                         disabled={actionBusy}
-                        className="w-full rounded-[10px] border-2 border-[#93C5FD] bg-[#DCEEFF] py-2 text-xs font-bold text-[#0B1F3A] disabled:opacity-50"
+                        className="w-full rounded-[10px] border-2 border-[#0B1F3A] bg-[#0B1F3A] py-2 text-xs font-bold text-white hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50"
                       >
                         {t('gui.verifyOtpBtn')}
                       </button>
