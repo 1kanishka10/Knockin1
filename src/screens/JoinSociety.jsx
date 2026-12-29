@@ -99,7 +99,7 @@ export default function JoinSociety() {
           </div>
           <div className="min-w-0">
             <p className="text-xl font-extrabold tracking-tight text-white leading-none">
-              Knockin
+              KnockIn
             </p>
             <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
               {isReapply ? 'Re-apply to Society' : 'Join Society'}

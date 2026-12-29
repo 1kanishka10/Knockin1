@@ -1,9 +1,9 @@
-# Knockin
+# KnockIn
 
 **Team:** Axioms  
 **Live app:** https://knockin1.vercel.app
 
-Knockin is a mobile-first, voice-first society gate entry Progressive Web App (PWA) built for Indian residential societies.
+KnockIn is a mobile-first, voice-first society gate entry Progressive Web App (PWA) built for Indian residential societies.
 
 ---
 
@@ -13,7 +13,7 @@ At most society gates, guards write visitor details by hand in paper registers. 
 
 ## The Solution
 
-Knockin lets on-shift guards speak visitor details in Hindi/Hinglish or English, take a live photo, and send an instant gate alert to the resident's phone. Residents see the photo and details and respond right from their phone.
+KnockIn lets on-shift guards speak visitor details in Hindi/Hinglish or English, take a live photo, and send an instant gate alert to the resident's phone. Residents see the photo and details and respond right from their phone.
 
 ---
 

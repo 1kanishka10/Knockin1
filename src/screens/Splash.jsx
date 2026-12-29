@@ -36,7 +36,7 @@ export default function Splash() {
           </div>
           <div className="flex flex-col items-center gap-2">
             <h1 className="text-5xl font-extrabold tracking-tight text-white leading-none">
-              Knockin
+              KnockIn
             </h1>
             <p className="text-lg sm:text-xl font-medium text-[#BAE6FD]">Loading...</p>
           </div>
@@ -78,7 +78,7 @@ export default function Splash() {
                 </svg>
               </div>
               <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white leading-none">
-                Knockin
+                KnockIn
               </h1>
             </div>
           </header>

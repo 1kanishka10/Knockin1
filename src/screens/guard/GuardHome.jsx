@@ -1130,7 +1130,7 @@ export default function GuardHome() {
             </div>
             <div className="min-w-0">
               <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">
-                Knockin
+                KnockIn
               </p>
               <h1 className="mt-1 text-base sm:text-lg font-semibold text-[#BAE6FD] truncate">
                 Guard Home

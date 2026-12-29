@@ -39,7 +39,7 @@ export default function CreateOrJoin() {
             </div>
             <div className="flex flex-col items-center gap-1.5">
               <p className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-none">
-                Knockin
+                KnockIn
               </p>
               <h1 className="text-lg sm:text-xl font-semibold text-[#BAE6FD]">
                 Get Started

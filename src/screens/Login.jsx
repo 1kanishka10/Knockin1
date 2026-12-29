@@ -102,7 +102,7 @@ export default function Login() {
 
             <div className="flex flex-col items-center gap-1.5">
               <span className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white leading-none">
-                Knockin
+                KnockIn
               </span>
               <p className="text-base sm:text-lg font-medium text-[#BAE6FD]">
                 Simple, secure gate entry
