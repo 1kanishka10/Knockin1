@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { getDefaultRouteForUser, useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 import { sendOtp, verifyOtp } from '../services/index.js'
 
 export default function Login() {
   const navigate = useNavigate()
   const { setUser } = useAuth()
+  const { t, trErr } = useLanguage()
 
   const [phone, setPhone] = useState('')
   const [normalizedPhone, setNormalizedPhone] = useState('')
@@ -24,9 +26,9 @@ export default function Login() {
       const result = await sendOtp({ phone })
       setNormalizedPhone(result.phone)
       setStep('otp')
-      setInfo(`OTP sent to ${result.phone}.`)
+      setInfo({ key: 'login.otpSentInfo', vars: { phone: result.phone } })
     } catch (err) {
-      setError(err?.message || 'Could not send OTP.')
+      setError({ raw: err?.message, fallback: 'login.errSendOtp' })
     } finally {
       setLoading(false)
     }
@@ -40,13 +42,13 @@ export default function Login() {
     try {
       const result = await verifyOtp({ phone: normalizedPhone || phone, code: otp })
       if (!result.verified || !result.user) {
-        setError(result.error || 'Invalid OTP.')
+        setError({ raw: result.error, fallback: 'login.errInvalidOtp' })
         return
       }
       setUser(result.user)
       navigate(getDefaultRouteForUser(result.user), { replace: true })
     } catch (err) {
-      setError(err?.message || 'Could not verify OTP.')
+      setError({ raw: err?.message, fallback: 'login.errVerifyOtp' })
     } finally {
       setLoading(false)
     }
@@ -59,9 +61,9 @@ export default function Login() {
     try {
       const result = await sendOtp({ phone: normalizedPhone || phone })
       setNormalizedPhone(result.phone)
-      setInfo(`OTP re-sent to ${result.phone}.`)
+      setInfo({ key: 'login.otpResentInfo', vars: { phone: result.phone } })
     } catch (err) {
-      setError(err?.message || 'Could not resend OTP.')
+      setError({ raw: err?.message, fallback: 'login.errResendOtp' })
     } finally {
       setLoading(false)
     }
@@ -99,10 +101,10 @@ export default function Login() {
           <div className="flex items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0B1F3A] leading-tight">
-                Login
+                {t('login.title')}
               </h1>
               <p className="mt-1 text-base sm:text-lg font-medium text-[#334E6F]">
-                {step === 'phone' ? 'Step 1 of 2' : 'Step 2 of 2'}
+                {step === 'phone' ? t('login.step1') : t('login.step2')}
               </p>
             </div>
             <div aria-hidden="true" className="flex items-center gap-2">
@@ -121,7 +123,7 @@ export default function Login() {
             <form onSubmit={handleSendOtp} className="flex flex-col gap-5">
               <label className="flex flex-col gap-2.5">
                 <span className="text-lg sm:text-xl font-bold text-[#0B1F3A]">
-                  Indian mobile number (+91)
+                  {t('login.phoneLabel')}
                 </span>
                 <div className="flex items-center rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] focus-within:border-[#0B1F3A] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#BAE6FD] transition">
                   <span
@@ -133,7 +135,7 @@ export default function Login() {
                   <input
                     type="tel"
                     inputMode="numeric"
-                    placeholder="10-digit number"
+                    placeholder={t('login.phonePlaceholder')}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     disabled={loading}
@@ -148,7 +150,7 @@ export default function Login() {
                 disabled={loading}
                 className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
-                {loading ? 'Sending OTP...' : 'Send OTP'}
+                {loading ? t('login.sendingOtp') : t('login.sendOtp')}
               </button>
             </form>
           ) : (
@@ -172,20 +174,20 @@ export default function Login() {
                   </svg>
                 </span>
                 <p className="text-lg font-bold text-[#0B1F3A] break-all">
-                  Sent to {normalizedPhone}
+                  {t('login.sentTo', { phone: normalizedPhone })}
                 </p>
               </div>
 
               <label className="flex flex-col gap-2.5">
                 <span className="text-lg sm:text-xl font-bold text-[#0B1F3A]">
-                  6-digit OTP
+                  {t('login.otpLabel')}
                 </span>
                 <input
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
                   maxLength={6}
-                  placeholder="Enter 6-digit OTP"
+                  placeholder={t('login.otpPlaceholder')}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
                   disabled={loading}
@@ -199,7 +201,7 @@ export default function Login() {
                 disabled={loading}
                 className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
               >
-                {loading ? 'Verifying...' : 'Verify OTP'}
+                {loading ? t('login.verifying') : t('login.verifyOtp')}
               </button>
 
               <div className="flex flex-col gap-3 pt-1">
@@ -209,7 +211,7 @@ export default function Login() {
                   disabled={loading}
                   className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
                 >
-                  Resend OTP
+                  {t('login.resendOtp')}
                 </button>
                 <button
                   type="button"
@@ -222,7 +224,7 @@ export default function Login() {
                   disabled={loading}
                   className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#BAE6FD] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
                 >
-                  Change number
+                  {t('login.changeNumber')}
                 </button>
               </div>
             </form>
@@ -244,7 +246,7 @@ export default function Login() {
                 <path d="M12 11v5" />
                 <path d="M12 8h.01" />
               </svg>
-              <span>{info}</span>
+              <span>{t(info.key, info.vars)}</span>
             </p>
           )}
           {error && (
@@ -266,7 +268,7 @@ export default function Login() {
                 <path d="M12 10v4" />
                 <path d="M12 17h.01" />
               </svg>
-              <span>{error}</span>
+              <span>{trErr(error.raw, error.fallback)}</span>
             </p>
           )}
         </section>

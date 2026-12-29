@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useLanguage } from '../context/languageHelpers.js'
 import { getSignedPhotoUrl } from '../services/index.js'
 
 export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 'w-16 h-16 object-cover border' }) {
+  const { t } = useLanguage()
   const [state, setState] = useState({ path: null, url: null, failed: false })
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 
   if (!path) {
     return (
       <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
-        No photo
+        {t('common.noPhoto')}
       </div>
     )
   }
@@ -37,7 +39,7 @@ export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 
   if (!isCurrent) {
     return (
       <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
-        Loading...
+        {t('common.loading')}
       </div>
     )
   }
@@ -45,7 +47,7 @@ export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 
   if (state.failed || !state.url) {
     return (
       <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
-        No photo
+        {t('common.noPhoto')}
       </div>
     )
   }

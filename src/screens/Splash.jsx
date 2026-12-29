@@ -1,8 +1,10 @@
 import { Navigate } from 'react-router-dom'
 import { getDefaultRouteForUser, useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 
 export default function Splash() {
   const { user, loading, error, refreshUser } = useAuth()
+  const { t, trErr } = useLanguage()
 
   if (loading) {
     return (
@@ -23,7 +25,7 @@ export default function Splash() {
               className="h-20 sm:h-24 w-auto max-w-[260px] object-contain"
             />
           </h1>
-          <p className="text-lg sm:text-xl font-medium text-[#BAE6FD]">Loading...</p>
+          <p className="text-lg sm:text-xl font-medium text-[#BAE6FD]">{t('common.loading')}</p>
           <div
             aria-hidden="true"
             className="h-10 w-10 rounded-full border-4 border-[#BAE6FD]/30 border-t-[#38BDF8] animate-spin"
@@ -58,14 +60,14 @@ export default function Splash() {
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-4 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
             >
-              {error}
+              {trErr(error)}
             </p>
             <button
               type="button"
               onClick={refreshUser}
               className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition"
             >
-              Retry
+              {t('common.retry')}
             </button>
           </section>
         </div>

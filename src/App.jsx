@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import LanguageToggle from './components/LanguageToggle.jsx'
 import {
   JoinSocietyRoute,
   NoMembershipRoute,
@@ -7,6 +8,7 @@ import {
   RoleRoute,
 } from './components/RouteGuards.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
+import { LanguageProvider } from './context/LanguageContext.jsx'
 import CreateOrJoin from './screens/CreateOrJoin.jsx'
 import CreateSociety from './screens/CreateSociety.jsx'
 import JoinSociety from './screens/JoinSociety.jsx'
@@ -22,9 +24,11 @@ import JoinRequests from './screens/secretary/JoinRequests.jsx'
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <div className="min-h-dvh flex flex-col">
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <LanguageToggle />
+          <div className="min-h-dvh flex flex-col">
           <div className="flex-1">
             <Routes>
               <Route path="/" element={<Splash />} />
@@ -141,8 +145,9 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </div>
-        </div>
-      </BrowserRouter>
-    </AuthProvider>
+          </div>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   )
 }

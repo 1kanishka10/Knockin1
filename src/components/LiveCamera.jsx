@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../context/languageHelpers.js'
 
 function stopStreamTracks(stream) {
   if (!stream) return
@@ -11,18 +12,18 @@ function stopStreamTracks(stream) {
   }
 }
 
-function getCameraErrorMessage(err) {
+function getCameraErrorMessage(err, t, trErr) {
   const name = err?.name || ''
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Camera permission was denied. Allow camera access in browser settings and try again.'
+    return t('cam.errDenied')
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'No camera was found on this device.'
+    return t('cam.errNotFound')
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'Camera is busy in another app. Close it and try again.'
+    return t('cam.errBusy')
   }
-  return err?.message || 'Could not open the camera. Please try again.'
+  return trErr(err?.message, 'cam.errOpen')
 }
 
 /**
@@ -31,13 +32,16 @@ function getCameraErrorMessage(err) {
  * and on unmount — including if the user leaves before getUserMedia resolves.
  */
 export default function LiveCamera({
-  label = 'Live camera photo (required)',
+  label,
   facingMode = 'user',
-  alt = 'Captured photo preview',
+  alt,
   disabled = false,
   onCapture,
   previewUrl,
 }) {
+  const { t, trErr } = useLanguage()
+  const resolvedLabel = label || t('cam.defaultLabel')
+  const resolvedAlt = alt || t('cam.defaultAlt')
   const [cameraOpen, setCameraOpen] = useState(false)
   const [opening, setOpening] = useState(false)
   const [cameraError, setCameraError] = useState(null)
@@ -101,7 +105,7 @@ export default function LiveCamera({
   async function handleOpenCamera() {
     setCameraError(null)
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Live camera is not supported in this browser.')
+      setCameraError(t('cam.errUnsupported'))
       return
     }
 
@@ -145,7 +149,7 @@ export default function LiveCamera({
       if (mountedRef.current && requestIdRef.current === requestId) {
         setOpening(false)
         setCameraOpen(false)
-        setCameraError(getCameraErrorMessage(err))
+        setCameraError(getCameraErrorMessage(err, t, trErr))
       }
     }
   }
@@ -153,7 +157,7 @@ export default function LiveCamera({
   function handleCapturePhoto() {
     const video = videoRef.current
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError('Camera is not ready yet. Please try again.')
+      setCameraError(t('cam.errNotReady'))
       return
     }
 
@@ -163,7 +167,7 @@ export default function LiveCamera({
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       stopCamera(true)
-      setCameraError('Could not capture photo. Please try again.')
+      setCameraError(t('cam.errCapture'))
       return
     }
 
@@ -175,7 +179,7 @@ export default function LiveCamera({
       (blob) => {
         if (!mountedRef.current) return
         if (!blob) {
-          setCameraError('Could not capture photo. Please try again.')
+          setCameraError(t('cam.errCapture'))
           return
         }
         setCameraError(null)
@@ -188,17 +192,17 @@ export default function LiveCamera({
 
   return (
     <section className="border p-2 flex flex-col gap-2">
-      <span>{label}</span>
+      <span>{resolvedLabel}</span>
 
       {cameraOpen && (
         <div className="flex flex-col gap-2">
           <video ref={videoRef} autoPlay playsInline muted className="w-full max-w-xs" />
           <div className="flex gap-2">
             <button type="button" onClick={handleCapturePhoto} disabled={disabled}>
-              Capture photo
+              {t('cam.capture')}
             </button>
             <button type="button" onClick={() => stopCamera(true)} disabled={disabled}>
-              Cancel camera
+              {t('cam.cancel')}
             </button>
           </div>
         </div>
@@ -206,16 +210,16 @@ export default function LiveCamera({
 
       {!cameraOpen && previewUrl && (
         <div className="flex flex-col gap-2">
-          <img src={previewUrl} alt={alt} className="w-40" />
+          <img src={previewUrl} alt={resolvedAlt} className="w-40" />
           <button type="button" onClick={handleOpenCamera} disabled={disabled || opening}>
-            {opening ? 'Opening camera...' : 'Retake photo'}
+            {opening ? t('cam.opening') : t('cam.retake')}
           </button>
         </div>
       )}
 
       {!cameraOpen && !previewUrl && (
         <button type="button" onClick={handleOpenCamera} disabled={disabled || opening}>
-          {opening ? 'Opening camera...' : 'Open live camera'}
+          {opening ? t('cam.opening') : t('cam.open')}
         </button>
       )}
 

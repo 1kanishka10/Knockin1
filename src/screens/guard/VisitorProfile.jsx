@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import {
   createVisit,
   findVisitor,
@@ -18,22 +19,23 @@ import { getVisitorBadge } from '../../utils/visitorStatus.js'
 
 const SIMULATED_OTP = '123456'
 
-function formatPushNotice(pushRes, directionLabel) {
+function formatPushNotice(pushRes, directionLabel, t) {
   if (pushRes?.sent > 0) {
     return pushRes.failed > 0
-      ? `Marked ${directionLabel}. Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
-      : `Marked ${directionLabel}. Push alert sent to ${pushRes.sent} device(s).`
+      ? t('vp.markedPushPartial', {
+          dir: directionLabel,
+          sent: pushRes.sent,
+          failed: pushRes.failed,
+        })
+      : t('vp.markedPushSent', { dir: directionLabel, sent: pushRes.sent })
   }
   if (pushRes?.failed > 0) {
-    return `Marked ${directionLabel}, but push alert failed on ${pushRes.failed} device(s).`
+    return t('vp.markedPushFailed', { dir: directionLabel, failed: pushRes.failed })
   }
   if (pushRes?.skipped === 'no_subscriptions') {
-    return `Marked ${directionLabel}. No resident devices have notifications enabled yet.`
+    return t('vp.markedPushNoSubs', { dir: directionLabel })
   }
-  if (pushRes?.skipped === 'no_verified_houses' || pushRes?.skipped === 'general_visit') {
-    return `Marked ${directionLabel}.`
-  }
-  return `Marked ${directionLabel}.`
+  return t('vp.markedDir', { dir: directionLabel })
 }
 
 function formatDateTime(value) {
@@ -54,6 +56,7 @@ export default function VisitorProfile() {
   const { visitorId } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
+  const { t, trErr } = useLanguage()
 
   const isApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const isOnShift = Boolean(user?.isOnShift)
@@ -199,9 +202,7 @@ export default function VisitorProfile() {
       const canGeneralReturn = !hasVerifiedHouses && visitor.isGeneralVisitor && visitor.otpVerified
 
       if (!hasVerifiedHouses && !canGeneralReturn) {
-        setProfileError(
-          'No flat has accepted this visitor yet. Start a new visit request from Guard Home.',
-        )
+        setProfileError(t('vp.errNoApprovedFlat'))
         return
       }
 
@@ -224,17 +225,15 @@ export default function VisitorProfile() {
       if (hasVerifiedHouses) {
         try {
           const pushRes = await sendVisitPush({ visitId: visit.id, event: 'return_in' })
-          setNotice(formatPushNotice(pushRes, 'IN'))
+          setNotice(formatPushNotice(pushRes, t('status.in'), t))
         } catch (pushErr) {
-          setNotice(
-            `Marked IN, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
-          )
+          setNotice(t('gh.pushError', { msg: trErr(pushErr?.message) }))
         }
       } else {
-        setNotice('Marked IN (general visit — no resident push sent).')
+        setNotice(t('vp.markedGeneralIn'))
       }
     } catch (err) {
-      setProfileError(err?.message || 'Could not mark visitor IN.')
+      setProfileError(trErr(err?.message, 'gh.errMarkIn'))
       await loadProfile()
     } finally {
       setActionBusy(false)
@@ -254,17 +253,15 @@ export default function VisitorProfile() {
       if (active.visitType === 'houses' && visitor.verifiedHouses.length > 0) {
         try {
           const pushRes = await sendVisitPush({ visitId: active.id, event: 'return_out' })
-          setNotice(formatPushNotice(pushRes, 'OUT'))
+          setNotice(formatPushNotice(pushRes, t('status.out'), t))
         } catch (pushErr) {
-          setNotice(
-            `Marked OUT, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
-          )
+          setNotice(t('gh.pushError', { msg: trErr(pushErr?.message) }))
         }
       } else {
-        setNotice('Marked OUT.')
+        setNotice(t('vp.markedOut'))
       }
     } catch (err) {
-      setProfileError(err?.message || 'Could not mark visitor OUT.')
+      setProfileError(trErr(err?.message, 'gh.errMarkOut'))
     } finally {
       setActionBusy(false)
     }
@@ -275,7 +272,7 @@ export default function VisitorProfile() {
     if (!visitor) return
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
-      setOtpError(`Incorrect OTP. Simulated OTP for testing is ${SIMULATED_OTP}.`)
+      setOtpError(t('gh.errOtpWrong', { otp: SIMULATED_OTP }))
       return
     }
     setActionBusy(true)
@@ -286,9 +283,9 @@ export default function VisitorProfile() {
       setShowOtpForm(false)
       setOtpInput('')
       await loadProfile()
-      setNotice('Visitor phone OTP verified.')
+      setNotice(t('vp.otpVerified'))
     } catch (err) {
-      setOtpError(err?.message || 'Could not verify visitor OTP.')
+      setOtpError(trErr(err?.message, 'vp.errOtp'))
     } finally {
       setActionBusy(false)
     }
@@ -302,7 +299,7 @@ export default function VisitorProfile() {
       await removeVisitor({ visitorId: visitor.id })
       navigate('/guard/visitor', { replace: true })
     } catch (err) {
-      setProfileError(err?.message || 'Could not remove visitor profile.')
+      setProfileError(trErr(err?.message, 'vp.errRemove'))
       setActionBusy(false)
     }
   }
@@ -334,7 +331,7 @@ export default function VisitorProfile() {
             />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-            Visitor Profile
+            {t('vp.title')}
           </h1>
         </div>
       </header>
@@ -342,14 +339,14 @@ export default function VisitorProfile() {
       <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
         {!isOnShift && (
           <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3.5 text-center text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm">
-            Off shift — read-only view. Start or update your shift from Guard Home to make changes.
+            {t('vp.offShiftNotice')}
           </p>
         )}
 
         {!visitorId ? (
           <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
             <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-              Saved Visitor Profiles
+              {t('vp.savedTitle')}
             </h2>
             <form
               onSubmit={(e) => {
@@ -360,7 +357,7 @@ export default function VisitorProfile() {
             >
               <input
                 type="search"
-                placeholder="Search by name or phone (e.g. Maid Sunita)"
+                placeholder={t('vp.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="min-h-14 flex-1 min-w-0 rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-semibold text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:font-medium focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD]"
@@ -371,7 +368,7 @@ export default function VisitorProfile() {
                   onClick={() => setSearchQuery('')}
                   className="min-h-14 rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition"
                 >
-                  Clear
+                  {t('common.clear')}
                 </button>
               )}
             </form>
@@ -381,17 +378,17 @@ export default function VisitorProfile() {
                 role="alert"
                 className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
               >
-                {searchError}
+                {trErr(searchError, 'vp.errSearch')}
               </p>
             )}
 
             {searchLoading ? (
               <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-                Searching profiles...
+                {t('vp.searching')}
               </p>
             ) : results.length === 0 ? (
               <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-                No saved visitor profiles matched.
+                {t('vp.noMatch')}
               </p>
             ) : (
               <ul className="flex flex-col gap-3.5">
@@ -413,16 +410,20 @@ export default function VisitorProfile() {
                           {item.occupation ? ` — ${item.occupation}` : ''}
                         </p>
                         <p className="text-base font-medium text-[#334E6F]">
-                          Phone: {item.phone || 'Not provided'}
+                          {t('common.phone')}: {item.phone || t('common.notProvided')}
                         </p>
                         <div className="flex gap-2 items-center flex-wrap">
-                          {itemBadge && <span className={itemBadge.className}>{itemBadge.label}</span>}
+                          {itemBadge && (
+                            <span className={itemBadge.className}>
+                              {itemBadge.labelKey ? t(itemBadge.labelKey) : itemBadge.label}
+                            </span>
+                          )}
                           <span className="inline-flex items-center rounded-full bg-white border border-[#7DD3FC] px-3 py-0.5 text-sm font-bold text-[#0B1F3A]">
-                            {item.activeVisit ? 'Status: Inside' : 'Status: Outside'}
+                            {item.activeVisit ? t('vp.statusInside') : t('vp.statusOutside')}
                           </span>
                           {item.isGeneralVisitor && (
                             <span className="inline-flex items-center rounded-full bg-[#E0F2FE] px-3 py-0.5 text-sm font-bold text-[#0B1F3A]">
-                              General visitor
+                              {t('badge.generalVisitor')}
                             </span>
                           )}
                         </div>
@@ -430,7 +431,7 @@ export default function VisitorProfile() {
                           to={`/guard/visitor/${item.id}`}
                           className="mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0B1F3A] px-4 py-2 text-base font-bold text-white hover:bg-[#132F55] transition"
                         >
-                          Open profile
+                          {t('vp.openProfile')}
                         </Link>
                       </div>
                     </li>
@@ -443,7 +444,7 @@ export default function VisitorProfile() {
           <section className="flex flex-col gap-4">
             {profileLoading && (
               <p className="rounded-2xl bg-white border border-[#BAE6FD] px-5 py-4 text-lg font-medium text-[#334E6F] shadow-lg shadow-[#0B1F3A]/8">
-                Loading visitor profile...
+                {t('vp.loadingProfile')}
               </p>
             )}
             {profileError && (
@@ -451,7 +452,7 @@ export default function VisitorProfile() {
                 role="alert"
                 className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
               >
-                {profileError}
+                {trErr(profileError, 'vp.errLoad')}
               </p>
             )}
             {notice && (
@@ -472,37 +473,48 @@ export default function VisitorProfile() {
                     <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] text-center">
                       {visitor.name}
                     </h2>
-                    {badge && <span className={badge.className}>{badge.label}</span>}
+                    {badge && (
+                      <span className={badge.className}>
+                        {badge.labelKey ? t(badge.labelKey) : badge.label}
+                      </span>
+                    )}
                   </div>
 
                   <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-2 text-base sm:text-lg text-[#0B1F3A]">
                     <p>
-                      <strong>Occupation:</strong> {visitor.occupation || visitor.purpose || 'Not specified'}
+                      <strong>{t('common.occupation')}:</strong>{' '}
+                      {visitor.occupation || visitor.purpose || t('common.notSpecified')}
                     </p>
                     <p>
-                      <strong>Phone:</strong> {visitor.phone || 'Not provided'}
+                      <strong>{t('common.phone')}:</strong>{' '}
+                      {visitor.phone || t('common.notProvided')}
                     </p>
                     <p>
-                      <strong>OTP:</strong> {visitor.otpVerified ? 'Verified' : 'Pending'}
+                      <strong>{t('vp.otpLabel')}</strong>{' '}
+                      {visitor.otpVerified ? t('status.verified') : t('status.pending')}
                     </p>
                     <p>
-                      <strong>Current status:</strong>{' '}
+                      <strong>{t('vp.currentStatus')}</strong>{' '}
                       {isInside
-                        ? `Inside (since ${formatDateTime(visitor.activeVisit.inAt || visitor.activeVisit.createdAt)})`
-                        : 'Outside'}
+                        ? t('vp.insideSince', {
+                            time: formatDateTime(
+                              visitor.activeVisit.inAt || visitor.activeVisit.createdAt,
+                            ),
+                          })
+                        : t('status.outside')}
                     </p>
                     {visitor.verifiedHouses.length > 0 ? (
                       <p>
-                        <strong>Accepted flats:</strong>{' '}
+                        <strong>{t('vp.acceptedFlats')}</strong>{' '}
                         {visitor.verifiedHouses.map((h) => `${h.block}-${h.flat}`).join(', ')}
                       </p>
                     ) : visitor.isGeneralVisitor ? (
                       <p>
-                        <strong>Type:</strong> General visitor (no approving flat; OTP required for IN)
+                        <strong>{t('gh.typeGeneral')}</strong> {t('vp.generalType')}
                       </p>
                     ) : (
                       <p>
-                        <strong>Accepted flats:</strong> None yet
+                        <strong>{t('vp.acceptedFlats')}</strong> {t('vp.noneYet')}
                       </p>
                     )}
                   </div>
@@ -515,7 +527,7 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="min-h-16 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {actionBusy ? 'Updating...' : 'OUT'}
+                        {actionBusy ? t('gh.updating') : t('status.out')}
                       </button>
                     ) : canReturnInHouses || canReturnInGeneral ? (
                       <button
@@ -524,19 +536,18 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        {actionBusy ? 'Updating...' : 'IN'}
+                        {actionBusy ? t('gh.updating') : t('status.in')}
                       </button>
                     ) : visitor.isGeneralVisitor && !visitor.otpVerified ? (
                       <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
-                        Verify OTP below before marking this general visitor IN.
+                        {t('vp.verifyBeforeGeneral')}
                       </p>
                     ) : (
                       <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
-                        No flat has accepted this visitor yet. Create a first-time visit request from{' '}
+                        {t('vp.noAcceptedHint')}{' '}
                         <Link to="/guard" className="font-extrabold underline decoration-2">
-                          Guard Home
+                          {t('vp.goGuardHome')}
                         </Link>
-                        .
                       </p>
                     )
                   )}
@@ -554,18 +565,18 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50"
                       >
-                        Verify OTP
+                        {t('vp.verifyOtp')}
                       </button>
                     ) : (
                       <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-3">
                         <p className="text-base sm:text-lg font-semibold text-[#334E6F]">
-                          Simulated OTP: {SIMULATED_OTP}
+                          {t('gh.simulatedOtp', { otp: SIMULATED_OTP })}
                         </p>
                         <input
                           type="text"
                           inputMode="numeric"
                           maxLength={6}
-                          placeholder="Enter 6-digit OTP"
+                          placeholder={t('login.otpPlaceholder')}
                           value={otpInput}
                           onChange={(e) => setOtpInput(e.target.value)}
                           disabled={actionBusy}
@@ -577,7 +588,7 @@ export default function VisitorProfile() {
                             role="alert"
                             className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base font-bold text-[#0B1F3A]"
                           >
-                            {otpError}
+                            {trErr(otpError, 'vp.errOtp')}
                           </p>
                         )}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -586,7 +597,7 @@ export default function VisitorProfile() {
                             disabled={actionBusy}
                             className="min-h-14 rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white hover:bg-[#132F55] transition disabled:opacity-50"
                           >
-                            {actionBusy ? 'Verifying...' : 'Confirm OTP'}
+                            {actionBusy ? t('vp.verifying') : t('vp.confirmOtp')}
                           </button>
                           <button
                             type="button"
@@ -598,7 +609,7 @@ export default function VisitorProfile() {
                             disabled={actionBusy}
                             className="min-h-14 rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50"
                           >
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </form>
@@ -608,7 +619,7 @@ export default function VisitorProfile() {
 
                 {residents.length > 0 && (
                   <div className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3">
-                    <h3 className="text-xl font-extrabold text-[#0B1F3A]">Call resident</h3>
+                    <h3 className="text-xl font-extrabold text-[#0B1F3A]">{t('vp.callResident')}</h3>
                     <ul className="flex flex-col gap-2.5">
                       {residents.map((resident) => (
                         <li key={`${resident.houseId}-${resident.userId}`}>
@@ -630,12 +641,18 @@ export default function VisitorProfile() {
                                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
                               </svg>
                               <span>
-                                Call {resident.name} ({resident.block}-{resident.flat}: {resident.phone})
+                                {t('gh.callBtn', {
+                                  name: resident.name,
+                                  block: resident.block,
+                                  flat: resident.flat,
+                                  phone: resident.phone,
+                                })}
                               </span>
                             </a>
                           ) : (
                             <span className="block rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3 text-base font-medium text-[#334E6F]">
-                              {resident.name} ({resident.block}-{resident.flat}) — phone not available
+                              {resident.name} ({resident.block}-{resident.flat}) —{' '}
+                              {t('common.phoneUnavailable')}
                             </span>
                           )}
                         </li>
@@ -653,12 +670,12 @@ export default function VisitorProfile() {
                       disabled={actionBusy}
                       className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50"
                     >
-                      Remove profile
+                      {t('vp.removeProfile')}
                     </button>
                   ) : (
                     <div className="flex flex-col gap-3">
                       <p className="rounded-2xl bg-[#F0F7FF] border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
-                        Remove {visitor.name}&apos;s saved profile? Past visit logs are kept.
+                        {t('vp.confirmRemovePrompt', { name: visitor.name })}
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <button
@@ -667,7 +684,7 @@ export default function VisitorProfile() {
                           disabled={actionBusy}
                           className="min-h-14 rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white hover:bg-[#132F55] transition disabled:opacity-50"
                         >
-                          {actionBusy ? 'Removing...' : 'Confirm remove'}
+                          {actionBusy ? t('common.removing') : t('vp.confirmRemove')}
                         </button>
                         <button
                           type="button"
@@ -675,7 +692,7 @@ export default function VisitorProfile() {
                           disabled={actionBusy}
                           className="min-h-14 rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50"
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </div>
@@ -694,14 +711,14 @@ export default function VisitorProfile() {
                 to="/guard/visitor"
                 className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
               >
-                All Saved Visitors
+                {t('vp.allSavedVisitors')}
               </Link>
             )}
             <Link
               to="/guard"
               className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
             >
-              Back to Guard Home
+              {t('vp.backGuardHome')}
             </Link>
           </nav>
           <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">

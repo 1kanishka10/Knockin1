@@ -5,6 +5,7 @@ import LiveCamera from '../../components/LiveCamera.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import {
   createVisit,
   findVisitor,
@@ -45,9 +46,9 @@ function getInitialReadAloudPreference() {
   return true
 }
 
-function formatDestination(visitType, houses) {
+function formatDestination(visitType, houses, t) {
   if (visitType === 'general') {
-    return 'General (society / common area)'
+    return t('gh.generalDest')
   }
   if (visitType === 'houses') {
     const valid = houses
@@ -63,24 +64,24 @@ function formatDestination(visitType, houses) {
   return ''
 }
 
-function formatHouseStatusLabel(status) {
+function formatHouseStatusLabel(status, t) {
   switch (status) {
     case 'approved':
-      return 'Accepted'
+      return t('status.acceptedShort')
     case 'rejected':
-      return 'Declined'
+      return t('status.declinedShort')
     case 'unexpected':
-      return "ALERT: Wasn't expecting this"
+      return t('status.unexpectedAlert')
     default:
-      return 'Waiting'
+      return t('status.waiting')
   }
 }
 
-function getVisitDecisionSummary(visit) {
+function getVisitDecisionSummary(visit, t) {
   if (visit.visitType === 'general') {
     return visit.visitorOtpVerified
-      ? { canMarkIn: true, note: 'OTP verified — ready for entry.' }
-      : { canMarkIn: false, note: 'OTP verification required before entry.' }
+      ? { canMarkIn: true, note: t('gh.sumOtpVerified') }
+      : { canMarkIn: false, note: t('gh.sumOtpRequired') }
   }
 
   const houses = visit.houses || []
@@ -98,25 +99,21 @@ function getVisitDecisionSummary(visit) {
     return {
       canMarkIn: true,
       note: anyUnexpected
-        ? `Accepted by ${acceptedFlats}. Note: another flat reported "Wasn't expecting this".`
-        : `Accepted by ${acceptedFlats} — ready for entry.`,
+        ? t('gh.sumAcceptedWithAlert', { flats: acceptedFlats })
+        : t('gh.sumAccepted', { flats: acceptedFlats }),
     }
   }
 
   if (allRespondedNo) {
     return {
       canMarkIn: false,
-      note: anyUnexpected
-        ? 'No entry — flat(s) declined / reported "Wasn\'t expecting this".'
-        : 'All flats declined — no entry allowed.',
+      note: anyUnexpected ? t('gh.sumAllNoUnexpected') : t('gh.sumAllNo'),
     }
   }
 
   return {
     canMarkIn: false,
-    note: anyUnexpected
-      ? 'Waiting for remaining flat(s). Alert: a flat reported "Wasn\'t expecting this".'
-      : 'Waiting for a resident to accept before marking IN.',
+    note: anyUnexpected ? t('gh.sumWaitingUnexpected') : t('gh.sumWaiting'),
   }
 }
 
@@ -135,6 +132,7 @@ function formatDateTime(value) {
 }
 
 function WaitingVisitCallResidents({ visitId }) {
+  const { t } = useLanguage()
   const [residents, setResidents] = useState([])
   const [loaded, setLoaded] = useState(false)
 
@@ -163,7 +161,7 @@ function WaitingVisitCallResidents({ visitId }) {
 
   return (
     <div className="flex flex-col gap-2 border-t-2 border-[#BAE6FD] pt-3 mt-1">
-      <p className="text-sm sm:text-base font-bold text-[#334E6F]">Call resident:</p>
+      <p className="text-sm sm:text-base font-bold text-[#334E6F]">{t('gh.callResident')}</p>
       <ul className="flex flex-col gap-2">
         {residents.map((resident) => (
           <li key={`${resident.houseId}-${resident.userId}`} className="text-base">
@@ -185,12 +183,17 @@ function WaitingVisitCallResidents({ visitId }) {
                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
                 </svg>
                 <span>
-                  Call {resident.name} ({resident.block}-{resident.flat}: {resident.phone})
+                  {t('gh.callBtn', {
+                    name: resident.name,
+                    block: resident.block,
+                    flat: resident.flat,
+                    phone: resident.phone,
+                  })}
                 </span>
               </a>
             ) : (
               <span className="block rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base font-medium text-[#334E6F]">
-                {resident.name} ({resident.block}-{resident.flat}) — phone not available
+                {resident.name} ({resident.block}-{resident.flat}) — {t('common.phoneUnavailable')}
               </span>
             )}
           </li>
@@ -203,6 +206,7 @@ function WaitingVisitCallResidents({ visitId }) {
 export default function GuardHome() {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
+  const { t, trErr } = useLanguage()
   const [shifts, setShifts] = useState([])
   const [shiftsLoading, setShiftsLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -320,11 +324,11 @@ export default function GuardHome() {
       const result = await getMyGuardShifts()
       setShifts(result.shifts)
     } catch (err) {
-      setShiftsError(err?.message || 'Could not load your shifts.')
+      setShiftsError(trErr(err?.message, 'gh.errLoadShifts'))
     } finally {
       setShiftsLoading(false)
     }
-  }, [])
+  }, [trErr])
 
   useEffect(() => {
     let cancelled = false
@@ -367,7 +371,7 @@ export default function GuardHome() {
         }
       } catch (err) {
         if (mountedRef.current) {
-          setVisitsError(err?.message || 'Could not load visits.')
+          setVisitsError(trErr(err?.message, 'gh.errLoadVisits'))
         }
       } finally {
         if (mountedRef.current && !silent) {
@@ -375,7 +379,7 @@ export default function GuardHome() {
         }
       }
     },
-    [userIsApprovedGuard, userSocietyId],
+    [userIsApprovedGuard, userSocietyId, trErr],
   )
 
   useEffect(() => {
@@ -423,7 +427,7 @@ export default function GuardHome() {
       await loadShifts()
       await loadVisits({ silent: true })
     } catch (err) {
-      setShiftsError(err?.message || 'Could not refresh status.')
+      setShiftsError(trErr(err?.message, 'gh.errRefresh'))
     } finally {
       setRefreshing(false)
     }
@@ -462,9 +466,7 @@ export default function GuardHome() {
     if (capturedSession) {
       runParseTranscript(capturedSession, activeVoiceLangRef.current)
     } else {
-      setVoiceError(
-        'No speech was detected. Please tap the mic and speak clearly, or enter the details by hand.',
-      )
+      setVoiceError(t('gh.errNoSpeech'))
     }
   }
 
@@ -551,11 +553,11 @@ export default function GuardHome() {
         setProfileMatches(visitors)
         setProfileMatchContext('search')
       } else {
-        setProfileSearchError('No saved visitor profile matched.')
+        setProfileSearchError(t('gh.errNoMatch'))
       }
     } catch (err) {
       if (!mountedRef.current) return
-      setProfileSearchError(err?.message || 'Could not search saved visitor profiles.')
+      setProfileSearchError(trErr(err?.message, 'gh.errSearch'))
     } finally {
       if (mountedRef.current) setProfileSearchBusy(false)
     }
@@ -757,9 +759,7 @@ export default function GuardHome() {
 
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
-      setVoiceError(
-        'Voice recognition is not supported in this browser. Open Knockin in Android Chrome, or enter the details by hand.',
-      )
+      setVoiceError(t('gh.errSpeechUnsupported'))
       return
     }
 
@@ -828,24 +828,24 @@ export default function GuardHome() {
     setOtpError(null)
 
     if (!name.trim()) {
-      setFormError('Enter the visitor name before continuing.')
+      setFormError(t('gh.errEnterName'))
       return
     }
     if (!phone.trim()) {
-      setFormError('Enter the visitor phone number before continuing.')
+      setFormError(t('gh.errEnterPhone'))
       return
     }
     if (!occupation.trim()) {
-      setFormError('Enter the visitor occupation before continuing.')
+      setFormError(t('gh.errEnterOcc'))
       return
     }
-    const destinationLabel = formatDestination(visitType, houses)
+    const destinationLabel = formatDestination(visitType, houses, t)
     if (!destinationLabel) {
-      setFormError('Select a destination (at least one block and flat, or General).')
+      setFormError(t('gh.errSelectDest'))
       return
     }
     if (!photoBlob) {
-      setFormError('Capture a live photo of the visitor before continuing.')
+      setFormError(t('gh.errCapturePhoto'))
       return
     }
 
@@ -863,9 +863,7 @@ export default function GuardHome() {
     setOtpError(null)
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
-      setOtpError(
-        'Voice recognition is not supported in this browser. Type the 6-digit OTP instead.',
-      )
+      setOtpError(t('gh.errOtpSpeechUnsupported'))
       return
     }
 
@@ -900,7 +898,7 @@ export default function GuardHome() {
       if (digits) {
         setOtpInput(digits.slice(0, 6))
       } else {
-        setOtpError('Could not hear digits clearly. Speak the 6 digits or type them.')
+        setOtpError(t('gh.errOtpNoDigits'))
       }
     }
 
@@ -916,7 +914,7 @@ export default function GuardHome() {
       if (!mountedRef.current) return
       setOtpListening(false)
       if (!gotResult && !hadError) {
-        setOtpError('No speech was detected. Speak the 6-digit OTP or type it.')
+        setOtpError(t('gh.errOtpNoSpeech'))
       }
     }
 
@@ -933,7 +931,7 @@ export default function GuardHome() {
   async function persistVisitorAndVisit({ verifyOtp }) {
     const isGeneral = visitType === 'general'
     if (isGeneral && !verifyOtp) {
-      setOtpError('OTP verification is compulsory for general visits.')
+      setOtpError(t('gh.errGeneralOtpRequired'))
       return
     }
 
@@ -1004,32 +1002,28 @@ export default function GuardHome() {
             if (pushRes?.sent > 0) {
               setPushNotice(
                 pushRes.failed > 0
-                  ? `Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
-                  : `Push alert sent to ${pushRes.sent} device(s).`,
+                  ? t('gh.pushSentPartial', { sent: pushRes.sent, failed: pushRes.failed })
+                  : t('gh.pushSent', { sent: pushRes.sent }),
               )
             } else if (pushRes?.failed > 0) {
-              setPushNotice(`Push alert failed for ${pushRes.failed} device(s). Check server logs.`)
+              setPushNotice(t('gh.pushFailed', { failed: pushRes.failed }))
             } else if (pushRes?.skipped === 'no_subscriptions') {
-              setPushNotice('No resident devices have notifications enabled yet.')
+              setPushNotice(t('gh.pushNoSubs'))
             } else if (pushRes?.skipped === 'no_residents') {
-              setPushNotice('No approved residents are linked to the selected flat(s).')
+              setPushNotice(t('gh.pushNoResidents'))
             } else if (pushRes?.skipped === 'no_pending_houses') {
-              setPushNotice('No pending flat requests needed a push alert.')
+              setPushNotice(t('gh.pushNoPending'))
             } else if (pushRes?.removed > 0) {
-              setPushNotice(
-                'Saved resident device subscriptions expired and were removed. Ask the resident to re-enable notifications.',
-              )
+              setPushNotice(t('gh.pushExpired'))
             }
           })
           .catch((pushErr) => {
             if (!mountedRef.current) return
-            setPushNotice(
-              `Visit saved, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
-            )
+            setPushNotice(t('gh.pushError', { msg: trErr(pushErr?.message) }))
           })
       }
     } catch (err) {
-      const message = err?.message || 'Could not save visitor or create visit. Please try again.'
+      const message = trErr(err?.message, 'gh.errSaveVisit')
       if (verifyOtp) {
         setOtpError(message)
       } else {
@@ -1047,9 +1041,9 @@ export default function GuardHome() {
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
       setOtpError(
-        `Incorrect OTP. Simulated OTP for testing is ${SIMULATED_OTP}. Try again${
-          visitType === 'general' ? '.' : ' or save as unverified.'
-        }`,
+        t(visitType === 'general' ? 'gh.errOtpWrong' : 'gh.errOtpWrongOptional', {
+          otp: SIMULATED_OTP,
+        }),
       )
       return
     }
@@ -1072,24 +1066,28 @@ export default function GuardHome() {
           if (pushRes?.sent > 0) {
             setVisitsNotice(
               pushRes.failed > 0
-                ? `Marked IN. Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
-                : `Marked IN. Push alert sent to ${pushRes.sent} device(s).`,
+                ? t('vp.markedPushPartial', {
+                    dir: t('status.in'),
+                    sent: pushRes.sent,
+                    failed: pushRes.failed,
+                  })
+                : t('vp.markedPushSent', { dir: t('status.in'), sent: pushRes.sent }),
             )
           } else if (pushRes?.failed > 0) {
-            setVisitsNotice(`Marked IN, but push alert failed on ${pushRes.failed} device(s).`)
+            setVisitsNotice(
+              t('vp.markedPushFailed', { dir: t('status.in'), failed: pushRes.failed }),
+            )
           } else if (pushRes?.skipped === 'no_subscriptions') {
-            setVisitsNotice('Marked IN. No resident devices have notifications enabled yet.')
+            setVisitsNotice(t('vp.markedPushNoSubs', { dir: t('status.in') }))
           }
         } catch (pushErr) {
           if (mountedRef.current) {
-            setVisitsNotice(
-              `Marked IN, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
-            )
+            setVisitsNotice(t('gh.pushError', { msg: trErr(pushErr?.message) }))
           }
         }
       }
     } catch (err) {
-      setVisitsError(err?.message || 'Could not mark visitor IN.')
+      setVisitsError(trErr(err?.message, 'gh.errMarkIn'))
     } finally {
       if (mountedRef.current) setActionVisitId(null)
     }
@@ -1111,24 +1109,28 @@ export default function GuardHome() {
           if (pushRes?.sent > 0) {
             setVisitsNotice(
               pushRes.failed > 0
-                ? `Marked OUT. Push alert sent to ${pushRes.sent} device(s), failed on ${pushRes.failed}.`
-                : `Marked OUT. Push alert sent to ${pushRes.sent} device(s).`,
+                ? t('vp.markedPushPartial', {
+                    dir: t('status.out'),
+                    sent: pushRes.sent,
+                    failed: pushRes.failed,
+                  })
+                : t('vp.markedPushSent', { dir: t('status.out'), sent: pushRes.sent }),
             )
           } else if (pushRes?.failed > 0) {
-            setVisitsNotice(`Marked OUT, but push alert failed on ${pushRes.failed} device(s).`)
+            setVisitsNotice(
+              t('vp.markedPushFailed', { dir: t('status.out'), failed: pushRes.failed }),
+            )
           } else if (pushRes?.skipped === 'no_subscriptions') {
-            setVisitsNotice('Marked OUT. No resident devices have notifications enabled yet.')
+            setVisitsNotice(t('vp.markedPushNoSubs', { dir: t('status.out') }))
           }
         } catch (pushErr) {
           if (mountedRef.current) {
-            setVisitsNotice(
-              `Marked OUT, but push alert could not be sent: ${pushErr?.message || 'Unknown error.'}`,
-            )
+            setVisitsNotice(t('gh.pushError', { msg: trErr(pushErr?.message) }))
           }
         }
       }
     } catch (err) {
-      setVisitsError(err?.message || 'Could not mark visitor OUT.')
+      setVisitsError(trErr(err?.message, 'gh.errMarkOut'))
     } finally {
       if (mountedRef.current) setActionVisitId(null)
     }
@@ -1167,32 +1169,32 @@ export default function GuardHome() {
   }
 
   const isGeneralVisit = visitType === 'general'
-  const destinationLabel = formatDestination(visitType, houses)
+  const destinationLabel = formatDestination(visitType, houses, t)
   const latestCreatedVisit = savedVisitId
     ? visits.find((v) => v.id === savedVisitId) || null
     : null
 
   function renderVisitControls(visit) {
-    const decision = getVisitDecisionSummary(visit)
+    const decision = getVisitDecisionSummary(visit, t)
     const busy = actionVisitId === visit.id
 
     return (
       <div className="flex flex-col gap-3 pt-2 border-t border-[#BAE6FD]">
         <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-x-2 gap-y-1">
-          <strong className="font-bold">Gate status:</strong>{' '}
+          <strong className="font-bold">{t('gh.gateStatus')}</strong>{' '}
           <span className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]">
-            {visit.gateStatus}
+            {t(`status.${visit.gateStatus}`)}
           </span>
           {visit.inAt ? (
             <span className="text-sm sm:text-base font-medium text-[#334E6F]">
-              {` (IN: ${formatDateTime(visit.inAt)})`}
+              {` (${t('status.in')}: ${formatDateTime(visit.inAt)})`}
             </span>
           ) : (
             ''
           )}
           {visit.outAt ? (
             <span className="text-sm sm:text-base font-medium text-[#334E6F]">
-              {` (OUT: ${formatDateTime(visit.outAt)})`}
+              {` (${t('status.out')}: ${formatDateTime(visit.outAt)})`}
             </span>
           ) : (
             ''
@@ -1218,7 +1220,7 @@ export default function GuardHome() {
                         : 'font-bold text-[#0B1F3A]'
                   }
                 >
-                  {formatHouseStatusLabel(house.status)}
+                  {formatHouseStatusLabel(house.status, t)}
                 </strong>
                 {house.note ? ` — ${house.note}` : ''}
               </li>
@@ -1226,8 +1228,10 @@ export default function GuardHome() {
           </ul>
         ) : (
           <p className="rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base sm:text-lg text-[#0B1F3A]">
-            <strong>Type:</strong> General visit (OTP:{' '}
-            {visit.visitorOtpVerified ? 'Verified' : 'Not verified'})
+            <strong>{t('gh.typeGeneral')}</strong>{' '}
+            {t('gh.generalOtpLine', {
+              state: visit.visitorOtpVerified ? t('status.verified') : t('status.notVerified'),
+            })}
           </p>
         )}
 
@@ -1242,7 +1246,7 @@ export default function GuardHome() {
               disabled={busy || !decision.canMarkIn}
               className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-5 py-3.5 text-lg sm:text-xl font-bold text-white shadow-md shadow-[#0B1F3A]/20 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
             >
-              {busy ? 'Updating...' : 'Mark IN'}
+              {busy ? t('gh.updating') : t('gh.markIn')}
             </button>
             {visit.visitType === 'houses' && <WaitingVisitCallResidents visitId={visit.id} />}
           </>
@@ -1255,7 +1259,7 @@ export default function GuardHome() {
             disabled={busy}
             className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-5 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
           >
-            {busy ? 'Updating...' : 'Mark OUT'}
+            {busy ? t('gh.updating') : t('gh.markOut')}
           </button>
         )}
       </div>
@@ -1284,7 +1288,7 @@ export default function GuardHome() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              Guard Home
+              {t('gh.title')}
             </h1>
           </div>
 
@@ -1292,18 +1296,18 @@ export default function GuardHome() {
             <div className="flex flex-wrap items-center gap-2.5">
               <p className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-4 py-1.5 text-base sm:text-lg font-extrabold text-[#0B1F3A]">
                 <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#0284C7]" />
-                You are on shift.
+                {t('gh.onShift')}
               </p>
               {user?.societyName && (
                 <p className="rounded-full bg-white/15 border border-[#7DD3FC]/40 px-4 py-1.5 text-base sm:text-lg font-semibold text-white">
-                  Society: {user.societyName}
+                  {t('common.society')}: {user.societyName}
                 </p>
               )}
             </div>
           ) : (
             <p className="inline-flex self-start items-center gap-2 rounded-full bg-white/15 border border-[#BAE6FD]/40 px-4 py-2 text-lg font-bold text-white">
               <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#BAE6FD]" />
-              You are off shift (read-only)
+              {t('gh.offShift')}
             </p>
           )}
         </div>
@@ -1316,12 +1320,12 @@ export default function GuardHome() {
               <section className="rounded-[1.75rem] bg-white border-2 border-[#0284C7] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/10 flex flex-col gap-4">
                 <h3 className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A]">
                   {profileMatchContext === 'voice_new_details'
-                    ? 'Saved profile found'
-                    : 'Matching saved profiles — pick one'}
+                    ? t('gh.savedProfileFound')
+                    : t('gh.matchingProfiles')}
                 </h3>
                 {profileMatchContext === 'voice_new_details' && (
                   <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                    Open a saved profile below, or continue with the new visit form.
+                    {t('gh.savedProfileHint')}
                   </p>
                 )}
                 <ul className="flex flex-col gap-3">
@@ -1343,19 +1347,23 @@ export default function GuardHome() {
                             {match.occupation ? ` — ${match.occupation}` : ''}
                           </p>
                           <p className="text-base font-medium text-[#334E6F]">
-                            Phone: {match.phone || 'Not provided'}
+                            {t('common.phone')}: {match.phone || t('common.notProvided')}
                           </p>
                           <div className="flex gap-2 items-center flex-wrap">
-                            {badge && <span className={badge.className}>{badge.label}</span>}
+                            {badge && (
+                              <span className={badge.className}>
+                                {badge.labelKey ? t(badge.labelKey) : badge.label}
+                              </span>
+                            )}
                             <span className="inline-flex items-center rounded-full bg-white border border-[#7DD3FC] px-3 py-0.5 text-sm font-bold text-[#0B1F3A]">
-                              {match.activeVisit ? 'Inside' : 'Outside'}
+                              {match.activeVisit ? t('status.inside') : t('status.outside')}
                             </span>
                           </div>
                           <Link
                             to={`/guard/visitor/${match.id}`}
                             className="mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0B1F3A] px-4 py-2 text-base font-bold text-white hover:bg-[#132F55] transition"
                           >
-                            Open profile
+                            {t('gh.openProfile')}
                           </Link>
                         </div>
                       </li>
@@ -1370,7 +1378,7 @@ export default function GuardHome() {
                   }}
                   className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition"
                 >
-                  Dismiss matches
+                  {t('gh.dismissMatches')}
                 </button>
               </section>
             )}
@@ -1378,13 +1386,13 @@ export default function GuardHome() {
             {step === 'entry' && (
               <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-6">
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  New Visitor Entry
+                  {t('gh.newEntry')}
                 </h2>
 
                 <div className="rounded-3xl bg-[#E0F2FE] border-2 border-[#7DD3FC] p-5 sm:p-6 flex flex-col gap-5">
                   <label className="flex flex-col gap-2">
                     <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-                      Speech language
+                      {t('gh.speechLang')}
                     </span>
                     <select
                       value={language}
@@ -1397,8 +1405,8 @@ export default function GuardHome() {
                       disabled={listening || parsing}
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
                     >
-                      <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
-                      <option value="en-IN">English (en-IN)</option>
+                      <option value="hi-IN">{t('gh.langHi')}</option>
+                      <option value="en-IN">{t('gh.langEn')}</option>
                     </select>
                   </label>
 
@@ -1425,7 +1433,7 @@ export default function GuardHome() {
                             <rect x="6" y="6" width="12" height="12" rx="2.5" />
                           </svg>
                           <span className="text-xl sm:text-2xl font-extrabold leading-tight">
-                            Stop listening
+                            {t('gh.stopListening')}
                           </span>
                         </button>
                       ) : (
@@ -1451,7 +1459,7 @@ export default function GuardHome() {
                             <line x1="8" y1="22" x2="16" y2="22" />
                           </svg>
                           <span className="text-xl sm:text-2xl font-extrabold leading-tight">
-                            {parsing ? 'Parsing...' : 'Tap mic & speak'}
+                            {parsing ? t('gh.parsing') : t('gh.tapMic')}
                           </span>
                         </button>
                       )}
@@ -1459,7 +1467,7 @@ export default function GuardHome() {
 
                     {listening && (
                       <p className="w-full rounded-2xl bg-white border-2 border-[#0284C7] px-4 py-3 text-center text-base sm:text-lg font-bold text-[#0B1F3A]">
-                        Listening... Keep speaking through pauses, then tap Stop to parse.
+                        {t('gh.listeningHint')}
                       </p>
                     )}
 
@@ -1470,14 +1478,14 @@ export default function GuardHome() {
                         disabled={parsing}
                         className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        Parse transcript
+                        {t('gh.parseTranscript')}
                       </button>
                     )}
                   </div>
 
                   <label className="flex flex-col gap-2">
                     <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-                      Transcript
+                      {t('gh.transcript')}
                     </span>
                     <textarea
                       rows={2}
@@ -1493,7 +1501,7 @@ export default function GuardHome() {
                       role="alert"
                       className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
                     >
-                      {voiceError}
+                      {trErr(voiceError, 'gh.errParse')}
                     </p>
                   )}
                 </div>
@@ -1501,7 +1509,7 @@ export default function GuardHome() {
                 <form onSubmit={handleProceedToConfirm} className="flex flex-col gap-5">
                   <label className="flex flex-col gap-2">
                     <span className="text-lg font-bold text-[#0B1F3A]">
-                      Visitor name (Roman script)
+                      {t('gh.visitorName')}
                     </span>
                     <input
                       type="text"
@@ -1518,7 +1526,7 @@ export default function GuardHome() {
 
                   <label className="flex flex-col gap-2">
                     <span className="text-lg font-bold text-[#0B1F3A]">
-                      Phone number
+                      {t('gh.phoneLabel')}
                     </span>
                     <input
                       type="tel"
@@ -1532,7 +1540,7 @@ export default function GuardHome() {
 
                   <label className="flex flex-col gap-2">
                     <span className="text-lg font-bold text-[#0B1F3A]">
-                      Occupation / purpose (Roman script)
+                      {t('gh.occupationLabel')}
                     </span>
                     <input
                       type="text"
@@ -1549,7 +1557,7 @@ export default function GuardHome() {
 
                   <fieldset className="rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF]/60 p-4 flex flex-col gap-3">
                     <legend className="px-2 text-lg font-bold text-[#0B1F3A]">
-                      Destination
+                      {t('gh.destination')}
                     </legend>
                     <label
                       className={
@@ -1566,7 +1574,7 @@ export default function GuardHome() {
                         onChange={() => setVisitType('houses')}
                         className="h-5 w-5 shrink-0 accent-[#0B1F3A]"
                       />
-                      <span>Specific flat(s)</span>
+                      <span>{t('gh.specificFlats')}</span>
                     </label>
                     <label
                       className={
@@ -1583,7 +1591,7 @@ export default function GuardHome() {
                         onChange={() => setVisitType('general')}
                         className="h-5 w-5 shrink-0 accent-[#0B1F3A]"
                       />
-                      <span>General (society / common area — OTP compulsory)</span>
+                      <span>{t('gh.generalVisit')}</span>
                     </label>
 
                     {visitType === 'houses' && (
@@ -1597,7 +1605,7 @@ export default function GuardHome() {
                               <input
                                 type="text"
                                 aria-label={`Block ${idx + 1}`}
-                                placeholder="Block (e.g. A)"
+                                placeholder={t('gh.blockPlaceholder')}
                                 value={house.block}
                                 onChange={(e) => handleHouseChange(idx, 'block', e.target.value)}
                                 className="min-h-14 w-full min-w-0 rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] placeholder:text-base placeholder:font-medium placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD]"
@@ -1605,7 +1613,7 @@ export default function GuardHome() {
                               <input
                                 type="text"
                                 aria-label={`Flat ${idx + 1}`}
-                                placeholder="Flat (e.g. 302)"
+                                placeholder={t('gh.flatPlaceholder')}
                                 value={house.flat}
                                 onChange={(e) => handleHouseChange(idx, 'flat', e.target.value)}
                                 className="min-h-14 w-full min-w-0 rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] placeholder:text-base placeholder:font-medium placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD]"
@@ -1617,7 +1625,7 @@ export default function GuardHome() {
                                 onClick={() => handleRemoveHouse(idx)}
                                 className="min-h-14 rounded-xl bg-white border-2 border-[#0B1F3A]/25 px-4 py-2.5 text-base sm:text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition"
                               >
-                                Remove
+                                {t('common.remove')}
                               </button>
                             )}
                           </div>
@@ -1627,7 +1635,7 @@ export default function GuardHome() {
                           onClick={handleAddHouse}
                           className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition"
                         >
-                          Add another flat
+                          {t('gh.addFlat')}
                         </button>
                       </div>
                     )}
@@ -1636,9 +1644,9 @@ export default function GuardHome() {
                   <div className="[&_section]:rounded-2xl [&_section]:border-2 [&_section]:border-[#7DD3FC] [&_section]:bg-[#F0F7FF] [&_section]:p-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-3 [&_span]:text-lg [&_span]:font-bold [&_span]:text-[#0B1F3A] [&_video]:w-full [&_video]:max-w-sm [&_video]:rounded-2xl [&_video]:border-2 [&_video]:border-[#0B1F3A] [&_video]:mx-auto [&_img]:w-44 [&_img]:h-44 [&_img]:object-cover [&_img]:rounded-2xl [&_img]:border-2 [&_img]:border-[#0B1F3A] [&_img]:mx-auto [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-[#E0F2FE] [&_button]:border-2 [&_button]:border-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:bg-[#BAE6FD] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_p[role=alert]]:rounded-2xl [&_p[role=alert]]:bg-white [&_p[role=alert]]:border-2 [&_p[role=alert]]:border-[#0B1F3A] [&_p[role=alert]]:border-l-8 [&_p[role=alert]]:px-4 [&_p[role=alert]]:py-3 [&_p[role=alert]]:text-base [&_p[role=alert]]:font-bold [&_p[role=alert]]:text-[#0B1F3A]">
                     <LiveCamera
                       key={cameraResetKey}
-                      label="Visitor live photo (required)"
+                      label={t('gh.visitorPhotoLabel')}
                       facingMode="environment"
-                      alt="Captured visitor preview"
+                      alt={t('gh.visitorPhotoAlt')}
                       disabled={saving}
                       onCapture={handlePhotoCapture}
                       previewUrl={photoPreviewUrl}
@@ -1650,13 +1658,13 @@ export default function GuardHome() {
                       role="alert"
                       className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
                     >
-                      {formError}
+                      {trErr(formError)}
                     </p>
                   )}
 
                   <label className="flex items-center justify-between gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF] px-4 py-3 cursor-pointer">
                     <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-                      Read aloud on review
+                      {t('gh.readAloudOnReview')}
                     </span>
                     <input
                       type="checkbox"
@@ -1672,7 +1680,7 @@ export default function GuardHome() {
                       disabled={parsing || saving}
                       className="min-h-16 flex-1 rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
                     >
-                      {readAloudEnabled ? 'Review & read aloud' : 'Review details'}
+                      {readAloudEnabled ? t('gh.reviewReadAloud') : t('gh.reviewDetails')}
                     </button>
                     <button
                       type="button"
@@ -1680,7 +1688,7 @@ export default function GuardHome() {
                       disabled={saving}
                       className="min-h-16 sm:w-auto rounded-2xl bg-white border-2 border-[#0B1F3A]/30 px-6 py-4 text-xl font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Clear
+                      {t('common.clear')}
                     </button>
                   </div>
                 </form>
@@ -1690,45 +1698,49 @@ export default function GuardHome() {
             {step === 'confirm' && (
               <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  Confirm Visitor Details
+                  {t('gh.confirmTitle')}
                 </h2>
 
                 {photoPreviewUrl && (
                   <img
                     src={photoPreviewUrl}
-                    alt="Captured visitor preview"
+                    alt={t('gh.visitorPhotoAlt')}
                     className="w-44 h-44 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
                   />
                 )}
 
                 <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-2.5 text-lg sm:text-xl text-[#0B1F3A]">
                   <p>
-                    <strong>Name:</strong> {name.trim()}
+                    <strong>{t('common.name')}:</strong> {name.trim()}
                   </p>
                   <p>
-                    <strong>Phone:</strong> {phone.trim()}
+                    <strong>{t('common.phone')}:</strong> {phone.trim()}
                   </p>
                   <p>
-                    <strong>Occupation:</strong> {occupation.trim()}
+                    <strong>{t('common.occupation')}:</strong> {occupation.trim()}
                   </p>
                   <p>
-                    <strong>Destination:</strong> {destinationLabel}
+                    <strong>{t('gh.destination')}:</strong> {destinationLabel}
                   </p>
                 </div>
 
                 {isGeneralVisit ? (
                   <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A]">
-                    General visit: no resident request is sent. OTP verification is compulsory.
+                    {t('gh.generalOtpNotice')}
                   </p>
                 ) : (
                   <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3.5 text-lg font-bold text-[#0B1F3A]">
-                    Do you want to verify this phone number by OTP?
+                    {t('gh.askVerifyOtp')}
                   </p>
                 )}
 
                 <label className="flex items-center justify-between gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF] px-4 py-3 cursor-pointer">
                   <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-                    Read aloud ({spokenLanguage.toLowerCase().startsWith('hi') ? 'Hindi' : 'English'})
+                    {t('gh.readAloudLang', {
+                      lang: spokenLanguage.toLowerCase().startsWith('hi')
+                        ? t('gh.hindi')
+                        : t('gh.english'),
+                    })}
                   </span>
                   <input
                     type="checkbox"
@@ -1745,7 +1757,7 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-14 flex-1 rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {speaking ? 'Speaking...' : 'Read aloud again'}
+                    {speaking ? t('gh.speaking') : t('gh.readAloudAgain')}
                   </button>
                   <button
                     type="button"
@@ -1753,7 +1765,7 @@ export default function GuardHome() {
                     disabled={!speaking}
                     className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-45 disabled:cursor-not-allowed"
                   >
-                    Stop
+                    {t('gh.stop')}
                   </button>
                   <button
                     type="button"
@@ -1761,12 +1773,12 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A]/40 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Skip
+                    {t('gh.skip')}
                   </button>
                 </div>
                 {readAloudSkipped && !speaking && (
                   <p className="text-sm sm:text-base font-medium text-[#334E6F]">
-                    Read aloud skipped. Choose an option below to continue.
+                    {t('gh.readAloudSkipped')}
                   </p>
                 )}
 
@@ -1775,7 +1787,7 @@ export default function GuardHome() {
                     role="alert"
                     className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
                   >
-                    {formError}
+                    {trErr(formError)}
                   </p>
                 )}
 
@@ -1790,7 +1802,7 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {isGeneralVisit ? 'Verify OTP (required)' : 'Yes, verify OTP'}
+                    {isGeneralVisit ? t('gh.verifyOtpRequired') : t('gh.yesVerifyOtp')}
                   </button>
                   {!isGeneralVisit && (
                     <button
@@ -1799,7 +1811,7 @@ export default function GuardHome() {
                       disabled={saving}
                       className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {saving ? 'Saving & sending request...' : 'No, send request as unverified'}
+                      {saving ? t('gh.savingSending') : t('gh.sendUnverified')}
                     </button>
                   )}
                   <button
@@ -1812,7 +1824,7 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Back to edit
+                    {t('gh.backToEdit')}
                   </button>
                 </div>
               </section>
@@ -1821,17 +1833,19 @@ export default function GuardHome() {
             {step === 'otp' && (
               <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  Verify Phone OTP
+                  {t('gh.otpTitle')}
                 </h2>
 
                 <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1.5 text-lg text-[#0B1F3A]">
                   <p>
-                    Phone: <strong className="tabular-nums">{phone.trim()}</strong>
+                    {t('common.phone')}: <strong className="tabular-nums">{phone.trim()}</strong>
                   </p>
-                  <p className="font-semibold text-[#334E6F]">Simulated OTP: {SIMULATED_OTP}</p>
+                  <p className="font-semibold text-[#334E6F]">
+                    {t('gh.simulatedOtp', { otp: SIMULATED_OTP })}
+                  </p>
                   {isGeneralVisit && (
                     <p className="mt-1 font-bold text-[#0B1F3A]">
-                      OTP is compulsory for general visits.
+                      {t('gh.otpCompulsory')}
                     </p>
                   )}
                 </div>
@@ -1858,7 +1872,9 @@ export default function GuardHome() {
                         >
                           <rect x="6" y="6" width="12" height="12" rx="2.5" />
                         </svg>
-                        <span className="text-xl font-extrabold leading-tight">Stop listening</span>
+                        <span className="text-xl font-extrabold leading-tight">
+                          {t('gh.stopListening')}
+                        </span>
                       </button>
                     ) : (
                       <button
@@ -1882,20 +1898,22 @@ export default function GuardHome() {
                           <line x1="12" y1="19" x2="12" y2="22" />
                           <line x1="8" y1="22" x2="16" y2="22" />
                         </svg>
-                        <span className="text-xl font-extrabold leading-tight">Speak OTP</span>
+                        <span className="text-xl font-extrabold leading-tight">
+                          {t('gh.speakOtp')}
+                        </span>
                       </button>
                     )}
                   </div>
                   {otpTranscript && (
                     <p className="w-full rounded-xl bg-white border border-[#7DD3FC] px-3.5 py-2 text-center text-base font-semibold text-[#0B1F3A]">
-                      Heard: {otpTranscript}
+                      {t('gh.heard', { text: otpTranscript })}
                     </p>
                   )}
                 </div>
 
                 <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-4">
                   <label className="flex flex-col gap-2">
-                    <span className="text-lg font-bold text-[#0B1F3A]">Enter 6-digit OTP</span>
+                    <span className="text-lg font-bold text-[#0B1F3A]">{t('gh.enterOtp')}</span>
                     <input
                       type="text"
                       inputMode="numeric"
@@ -1913,7 +1931,7 @@ export default function GuardHome() {
                       role="alert"
                       className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
                     >
-                      {otpError}
+                      {trErr(otpError)}
                     </p>
                   )}
 
@@ -1922,7 +1940,7 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {saving ? 'Verifying & saving...' : 'Verify OTP & create visit'}
+                    {saving ? t('gh.verifyingSaving') : t('gh.verifyCreateVisit')}
                   </button>
                 </form>
 
@@ -1933,7 +1951,7 @@ export default function GuardHome() {
                     disabled={saving}
                     className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Save as unverified instead
+                    {t('gh.saveUnverifiedInstead')}
                   </button>
                 )}
                 <button
@@ -1945,7 +1963,7 @@ export default function GuardHome() {
                   disabled={saving}
                   className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Back
+                  {t('common.back')}
                 </button>
               </section>
             )}
@@ -1953,24 +1971,26 @@ export default function GuardHome() {
             {step === 'saved' && latestCreatedVisit && (
               <section className="rounded-[2rem] bg-white border-2 border-[#0284C7] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
-                  {latestCreatedVisit.visitType === 'general' ? 'General Visit Ready' : 'Visit Request Sent'}
+                  {latestCreatedVisit.visitType === 'general'
+                    ? t('gh.generalReady')
+                    : t('gh.visitSent')}
                 </h2>
                 {photoPreviewUrl && (
                   <img
                     src={photoPreviewUrl}
-                    alt="Saved visitor preview"
+                    alt={t('gh.visitorPhotoAlt')}
                     className="w-40 h-40 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
                   />
                 )}
                 <div className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] p-4 flex flex-col gap-1.5 text-lg text-[#0B1F3A]">
                   <p>
-                    <strong>Name:</strong> {latestCreatedVisit.visitorName}
+                    <strong>{t('common.name')}:</strong> {latestCreatedVisit.visitorName}
                   </p>
                   <p>
-                    <strong>Phone:</strong> {latestCreatedVisit.visitorPhone}
+                    <strong>{t('common.phone')}:</strong> {latestCreatedVisit.visitorPhone}
                   </p>
                   <p>
-                    <strong>Occupation:</strong> {latestCreatedVisit.purpose}
+                    <strong>{t('common.occupation')}:</strong> {latestCreatedVisit.purpose}
                   </p>
                 </div>
                 {renderVisitControls(latestCreatedVisit)}
@@ -1984,7 +2004,7 @@ export default function GuardHome() {
                   onClick={handleResetEntry}
                   className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition"
                 >
-                  New visitor entry
+                  {t('gh.newVisitorEntry')}
                 </button>
               </section>
             )}
@@ -1995,12 +2015,12 @@ export default function GuardHome() {
           <>
             <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
               <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                Saved Visitors{!userIsOnShift ? ' (Read-only)' : ''}
+                {t('gh.savedVisitors')}{!userIsOnShift ? t('gh.readOnlySuffix') : ''}
               </h2>
               <form onSubmit={handleProfileSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
                 <input
                   type="search"
-                  placeholder="Search name or phone (e.g. Maid Sunita)"
+                  placeholder={t('gh.searchPlaceholder')}
                   value={profileSearch}
                   onChange={(e) => setProfileSearch(e.target.value)}
                   disabled={profileSearchBusy}
@@ -2011,32 +2031,32 @@ export default function GuardHome() {
                   disabled={profileSearchBusy}
                   className="min-h-14 rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {profileSearchBusy ? 'Searching...' : 'Search'}
+                  {profileSearchBusy ? t('common.searching') : t('common.search')}
                 </button>
               </form>
               <Link
                 to="/guard/visitor"
                 className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-2.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition"
               >
-                Browse all saved profiles
+                {t('gh.browseProfiles')}
               </Link>
               {profileSearchError && (
                 <p
                   role="alert"
                   className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
                 >
-                  {profileSearchError}
+                  {trErr(profileSearchError)}
                 </p>
               )}
             </section>
 
             <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
               <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                {userIsOnShift ? 'Live Gate Visits' : 'All Gate Visits (Read-only)'}
+                {userIsOnShift ? t('gh.liveGateVisits') : t('gh.allGateVisitsRo')}
               </h2>
               {!userIsOnShift && (
                 <p className="rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-3.5 py-2.5 text-base font-semibold text-[#0B1F3A]">
-                  Showing all flat and general visits. You can view details only while off shift.
+                  {t('gh.offShiftVisitsHint')}
                 </p>
               )}
               {visitsNotice && (
@@ -2049,16 +2069,16 @@ export default function GuardHome() {
                   role="alert"
                   className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
                 >
-                  {visitsError}
+                  {trErr(visitsError)}
                 </p>
               )}
               {visitsLoading ? (
                 <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-                  Loading visits...
+                  {t('gh.loadingVisits')}
                 </p>
               ) : visits.length === 0 ? (
                 <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-                  No visits recorded yet.
+                  {t('gh.noVisits')}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-3.5">
@@ -2080,7 +2100,7 @@ export default function GuardHome() {
                             <strong>{visit.visitorName}</strong> — {visit.purpose}
                           </p>
                           <p className="text-base font-medium text-[#334E6F]">
-                            Phone: {visit.visitorPhone || 'Not provided'} |{' '}
+                            {t('common.phone')}: {visit.visitorPhone || t('common.notProvided')} |{' '}
                             {formatDateTime(visit.createdAt)}
                           </p>
                         </div>
@@ -2097,7 +2117,7 @@ export default function GuardHome() {
                 to="/guard/visitor"
                 className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition"
               >
-                Saved Visitor Profiles
+                {t('gh.savedVisitorProfiles')}
               </Link>
             </nav>
           </>
@@ -2116,7 +2136,7 @@ export default function GuardHome() {
             role="alert"
             className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
           >
-            {shiftsError}
+            {trErr(shiftsError)}
           </p>
         )}
 
@@ -2127,7 +2147,7 @@ export default function GuardHome() {
             disabled={refreshing}
             className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {refreshing ? 'Refreshing...' : 'Refresh shift status'}
+            {refreshing ? t('common.refreshing') : t('gh.refreshShift')}
           </button>
           <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
             <SignOutButton />
