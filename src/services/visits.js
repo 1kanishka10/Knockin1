@@ -117,15 +117,15 @@ async function hydrateVisits(client, visitRows, { houseId = null } = {}) {
   }
 
   // Only guards/secretaries can read public.visitors; residents receive an empty set silently.
-  const generalVisitorIds = [
-    ...new Set(visitRows.filter((v) => v.visit_type === 'general' && v.visitor_id).map((v) => v.visitor_id)),
+  const visitorIds = [
+    ...new Set(visitRows.filter((v) => v.visitor_id).map((v) => v.visitor_id)),
   ]
   const visitorOtpMap = new Map()
-  if (generalVisitorIds.length > 0) {
+  if (visitorIds.length > 0) {
     const { data: visitorRows } = await client
       .from('visitors')
       .select('id, otp_verified, otp_verified_at')
-      .in('id', generalVisitorIds)
+      .in('id', visitorIds)
 
     if (Array.isArray(visitorRows)) {
       for (const vr of visitorRows) {
