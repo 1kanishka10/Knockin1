@@ -1196,7 +1196,7 @@ export default function GuardHome() {
           <span
             className={
               visit.gateStatus === 'waiting'
-                ? 'inline-flex items-center rounded-full bg-red-600 border border-red-700 px-3.5 py-1 text-sm sm:text-base font-extrabold uppercase tracking-wide text-white shadow-sm select-none'
+                ? 'inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-white'
                 : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]'
             }
           >

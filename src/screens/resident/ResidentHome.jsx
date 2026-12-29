@@ -157,7 +157,7 @@ export default function ResidentHome() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              {user?.name?.trim() || t('rh.title')}
+              {user?.name || t('role.resident')}
             </h1>
           </div>
 
@@ -285,17 +285,15 @@ export default function ResidentHome() {
                           {formatHouseStatus(myHouse.status, t)}
                         </strong>
                       )}
-                      <span className="text-[#334E6F] inline-flex flex-wrap items-center gap-1.5">
-                        <span>| {t('rh.gate')}</span>
-                        <span
-                          className={
-                            visit.gateStatus === 'waiting'
-                              ? 'inline-flex items-center rounded-full bg-red-600 border border-red-700 px-3.5 py-1 text-sm sm:text-base font-extrabold uppercase tracking-wide text-white shadow-sm select-none'
-                              : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase tracking-wide text-[#0B1F3A]'
-                          }
-                        >
-                          {t(`status.${visit.gateStatus}`)}
-                        </span>
+                      <span className="text-[#334E6F] flex items-center gap-1.5">
+                        | {t('rh.gate')}{' '}
+                        {visit.gateStatus === 'waiting' ? (
+                          <span className="inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs sm:text-sm font-extrabold uppercase text-white">
+                            {t(`status.${visit.gateStatus}`)}
+                          </span>
+                        ) : (
+                          <span>{t(`status.${visit.gateStatus}`)}</span>
+                        )}
                       </span>
                     </p>
                     <Link
