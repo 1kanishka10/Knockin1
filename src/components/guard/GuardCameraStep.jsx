@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../../context/languageHelpers.js'
 import { CameraGlyph, PersonGlyph } from './GuardIcons.jsx'
 
 function stopStreamTracks(stream) {
@@ -12,18 +13,18 @@ function stopStreamTracks(stream) {
   }
 }
 
-function formatCameraError(err) {
+function formatCameraError(err, t, trErr) {
   const name = err?.name || ''
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Camera permission was denied. Allow camera access in your browser settings and tap Retry.'
+    return t('gui.camErrDenied')
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'No camera was found on this device.'
+    return t('gui.camErrNotFound')
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'Camera is currently in use by another app. Close it and tap Retry.'
+    return t('gui.camErrBusy')
   }
-  return err?.message || 'Could not open the camera. Please try again.'
+  return trErr(err?.message, 'gui.camErrOpen')
 }
 
 /**
@@ -39,6 +40,7 @@ export default function GuardCameraStep({
   onContinue,
   facingMode = 'environment',
 }) {
+  const { t, trErr } = useLanguage()
   const [cameraOpen, setCameraOpen] = useState(false)
   const [opening, setOpening] = useState(false)
   const [cameraError, setCameraError] = useState(null)
@@ -79,7 +81,7 @@ export default function GuardCameraStep({
   const openCamera = useCallback(async () => {
     setCameraError(null)
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Live camera is not supported in this browser.')
+      setCameraError(t('gui.camErrUnsupported'))
       return
     }
 
@@ -122,10 +124,10 @@ export default function GuardCameraStep({
       if (mountedRef.current && requestIdRef.current === requestId) {
         setOpening(false)
         setCameraOpen(false)
-        setCameraError(formatCameraError(err))
+        setCameraError(formatCameraError(err, t, trErr))
       }
     }
-  }, [facingMode, stopCamera])
+  }, [facingMode, stopCamera, t, trErr])
 
   // Auto-request camera permission on entering this step if no photo is taken yet.
   useEffect(() => {
@@ -159,7 +161,7 @@ export default function GuardCameraStep({
   function handleCapture() {
     const video = videoRef.current
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError('Camera is still starting. Wait a moment and tap Click Photo again.')
+      setCameraError(t('gui.camErrNotReady'))
       return
     }
 
@@ -169,7 +171,7 @@ export default function GuardCameraStep({
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       stopCamera(true)
-      setCameraError('Could not capture photo. Please try again.')
+      setCameraError(t('gui.camErrCapture'))
       return
     }
 
@@ -180,7 +182,7 @@ export default function GuardCameraStep({
       (blob) => {
         if (!mountedRef.current) return
         if (!blob) {
-          setCameraError('Could not save captured photo. Please try again.')
+          setCameraError(t('gui.camErrSave'))
           return
         }
         setCameraError(null)
@@ -201,9 +203,9 @@ export default function GuardCameraStep({
   return (
     <main className="flex-1 min-h-0 flex flex-col gap-3.5 p-4 overflow-hidden">
       <div className="shrink-0 flex items-center justify-between gap-2">
-        <h2 className="text-[19px] font-bold text-[#0B1F3A]">Visitor Live Photo</h2>
+        <h2 className="text-[19px] font-bold text-[#0B1F3A]">{t('gui.livePhotoTitle')}</h2>
         <span className="rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2.5 py-0.5 text-[11px] font-bold text-[#0B1F3A]">
-          Step 2 of 4
+          {t('gui.stepOf', { step: 2 })}
         </span>
       </div>
 
@@ -229,7 +231,7 @@ export default function GuardCameraStep({
           ) : previewUrl ? (
             <img
               src={previewUrl}
-              alt="Captured Visitor"
+              alt={t('gui.capturedVisitorAlt')}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -237,10 +239,10 @@ export default function GuardCameraStep({
               <PersonGlyph className="w-16 h-16 text-white/75" />
               <p className="text-sm font-medium text-white/90">
                 {opening
-                  ? 'Requesting camera permission…'
+                  ? t('gui.camRequesting')
                   : cameraError
-                    ? 'Camera permission needed'
-                    : 'Tap Open Camera to take a live photo.'}
+                    ? t('gui.camPermissionNeeded')
+                    : t('gui.camOpenHint')}
               </p>
             </div>
           )}
@@ -265,7 +267,7 @@ export default function GuardCameraStep({
               onClick={handleBackClick}
               className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-4 text-[15px] font-semibold"
             >
-              Back
+              {t('common.back')}
             </button>
             <button
               type="button"
@@ -273,7 +275,7 @@ export default function GuardCameraStep({
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-4 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition"
             >
               <CameraGlyph />
-              <span>Click Photo</span>
+              <span>{t('gui.camClickPhoto')}</span>
             </button>
           </div>
         ) : previewUrl ? (
@@ -284,7 +286,7 @@ export default function GuardCameraStep({
               disabled={opening}
               className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-3 text-[15px] font-semibold"
             >
-              Retake Photo
+              {t('gui.camRetakePhoto')}
             </button>
             <button
               type="button"
@@ -292,7 +294,7 @@ export default function GuardCameraStep({
               disabled={!canContinue}
               className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-3 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition disabled:opacity-45"
             >
-              Continue to Profile
+              {t('gui.camContinueProfile')}
             </button>
           </div>
         ) : (
@@ -302,7 +304,7 @@ export default function GuardCameraStep({
               onClick={handleBackClick}
               className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-4 text-[15px] font-semibold"
             >
-              Back
+              {t('common.back')}
             </button>
             <button
               type="button"
@@ -311,7 +313,13 @@ export default function GuardCameraStep({
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-4 text-[15px] font-bold disabled:opacity-50"
             >
               <CameraGlyph />
-              <span>{opening ? 'Opening Camera…' : cameraError ? 'Retry Camera' : 'Open Camera'}</span>
+              <span>
+                {opening
+                  ? t('gui.camOpening')
+                  : cameraError
+                    ? t('gui.camRetry')
+                    : t('gui.camOpen')}
+              </span>
             </button>
           </div>
         )}

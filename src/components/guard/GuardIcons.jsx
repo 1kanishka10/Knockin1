@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/languageHelpers.js'
+
 export function MenuPanelIcon({ className = 'w-[22px] h-[20px]' }) {
   return (
     <svg
@@ -39,10 +41,11 @@ export function StopGlyph({ className = 'w-11 h-11' }) {
 }
 
 export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink-0', title }) {
+  const { t } = useLanguage()
   const isGreen = variant === 'green'
   const fill = isGreen ? '#16a34a' : '#FFD700'
   const figure = isGreen ? '#effff4' : '#0B1F3A'
-  const label = title || (isGreen ? 'Verified' : 'Resident approved')
+  const label = title || (isGreen ? t('gui.shieldVerified') : t('gui.shieldApproved'))
 
   return (
     <svg className={className} viewBox="0 0 24 28" role="img" aria-label={label}>
@@ -57,10 +60,13 @@ export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink
 }
 
 export function PendingStatusBadge({ className = '' }) {
+  const { t } = useLanguage()
+  const label = t('gui.shieldPending')
+
   return (
     <span
       className={`shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700 ${className}`}
-      aria-label="Pending"
+      aria-label={label}
     >
       <svg
         className="w-3 h-3 text-slate-500 shrink-0"
@@ -75,7 +81,7 @@ export function PendingStatusBadge({ className = '' }) {
         <circle cx="12" cy="12" r="9" />
         <path d="M12 7v5l3 2" />
       </svg>
-      <span>Pending</span>
+      <span>{label}</span>
     </span>
   )
 }

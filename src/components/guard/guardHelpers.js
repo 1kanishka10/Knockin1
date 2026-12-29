@@ -123,9 +123,9 @@ export function buildMissingPrompt(missingFields, speakerLang = 'en-IN') {
   return `Please tell: ${missingFields.join(', ')}`
 }
 
-export function formatShiftSummary(shifts) {
+export function formatShiftSummary(shifts, t) {
   if (!Array.isArray(shifts) || shifts.length === 0) {
-    return 'No Shift Set'
+    return t ? t('gui.noShiftSet') : 'No Shift Set'
   }
   const active = shifts.find((s) => s.isActive) || shifts[0]
   if (active.shiftStartTime && active.shiftEndTime) {
@@ -134,7 +134,7 @@ export function formatShiftSummary(shifts) {
   if (active.shiftStart && active.shiftEnd) {
     return `${active.shiftStart} – ${active.shiftEnd}`
   }
-  return active.gateName || 'Shift Set'
+  return active.gateName || (t ? t('gui.shiftSetFallback') : 'Shift Set')
 }
 
 function formatTime12(timeStr) {
@@ -147,10 +147,11 @@ function formatTime12(timeStr) {
   return m === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
-export function formatShortDateTime(value) {
+export function formatShortDateTime(value, lang = 'en') {
   if (!value) return ''
   try {
-    return new Date(value).toLocaleString('en-IN', {
+    const locale = lang === 'hi' ? 'hi-IN' : 'en-IN'
+    return new Date(value).toLocaleString(locale, {
       hour: '2-digit',
       minute: '2-digit',
       day: '2-digit',
@@ -159,6 +160,16 @@ export function formatShortDateTime(value) {
   } catch {
     return ''
   }
+}
+
+export function translateOccupation(value, t) {
+  const clean = String(value || '').trim()
+  if (!clean) return ''
+  const match = OCCUPATION_OPTIONS.find((opt) => opt.toLowerCase() === clean.toLowerCase())
+  if (match && typeof t === 'function') {
+    return t(`occ.${match}`)
+  }
+  return clean
 }
 
 export function formatDestinationShort(visitType, houses) {

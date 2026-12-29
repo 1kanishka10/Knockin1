@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { useLanguage } from '../../context/languageHelpers.js'
 import VisitorPhoto from '../VisitorPhoto.jsx'
-import { formatShortDateTime } from './guardHelpers.js'
+import { formatShortDateTime, translateOccupation } from './guardHelpers.js'
 import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from './GuardIcons.jsx'
 
 function getHouseChipClass(status) {
@@ -16,24 +17,24 @@ function getHouseChipClass(status) {
   }
 }
 
-function getHouseStatusText(status) {
+function getHouseStatusText(status, t) {
   switch (status) {
     case 'approved':
-      return 'Approved'
+      return t('gui.houseApproved')
     case 'rejected':
-      return 'Declined'
+      return t('gui.houseDeclined')
     case 'unexpected':
-      return 'Alert'
+      return t('gui.houseAlert')
     default:
-      return 'Waiting'
+      return t('gui.houseWaiting')
   }
 }
 
-function getVisitDecision(visit) {
+function getVisitDecision(visit, t) {
   if (visit.visitType === 'general') {
     return visit.visitorOtpVerified
-      ? { canMarkIn: true, note: 'OTP verified — ready to mark in.' }
-      : { canMarkIn: false, note: 'OTP required before marking in.' }
+      ? { canMarkIn: true, note: t('gui.noteOtpReady') }
+      : { canMarkIn: false, note: t('gui.noteOtpRequired') }
   }
   const houses = visit.houses || []
   const anyApproved = houses.some((h) => h.status === 'approved')
@@ -48,18 +49,20 @@ function getVisitDecision(visit) {
       .join(', ')
     return {
       canMarkIn: true,
-      note: anyUnexpected ? `Approved: ${flats} (alert elsewhere)` : `Approved: ${flats}`,
+      note: anyUnexpected
+        ? t('gui.noteApprovedAlert', { flats })
+        : t('gui.noteApprovedFlats', { flats }),
     }
   }
   if (allNo) {
     return {
       canMarkIn: false,
-      note: anyUnexpected ? 'Unexpected visitor alert' : 'Declined by resident(s)',
+      note: anyUnexpected ? t('gui.noteUnexpectedAlert') : t('gui.noteDeclined'),
     }
   }
   return {
     canMarkIn: false,
-    note: anyUnexpected ? 'Waiting (alert reported)' : 'Waiting for approval',
+    note: anyUnexpected ? t('gui.noteWaitingAlert') : t('gui.noteWaitingApproval'),
   }
 }
 
@@ -81,6 +84,7 @@ export default function GuardLiveVisitsStep({
   onLoadResidents,
   onNewVisitor,
 }) {
+  const { lang, t } = useLanguage()
   const [filter, setFilter] = useState('all') // 'all' | 'waiting' | 'in'
 
   const filteredVisits = (visits || []).filter((visit) => {
@@ -95,22 +99,22 @@ export default function GuardLiveVisitsStep({
   return (
     <main className="flex-1 min-h-0 flex flex-col gap-2.5 p-4 overflow-hidden">
       <div className="shrink-0 flex items-center justify-between gap-2">
-        <h2 className="text-[18px] font-bold text-[#0B1F3A]">Live Gate Visits</h2>
+        <h2 className="text-[18px] font-bold text-[#0B1F3A]">{t('gui.liveVisitsTitle')}</h2>
         <button
           type="button"
           onClick={onRefresh}
           className="rounded-[10px] border-2 border-[#93C5FD] bg-white px-2.5 py-1 text-xs font-bold text-[#0B1F3A] hover:bg-[#DCEEFF]/50 transition"
         >
-          Refresh
+          {t('common.refresh')}
         </button>
       </div>
 
       {/* Compact filter pills */}
       <div className="shrink-0 flex gap-1.5">
         {[
-          { id: 'all', label: `All (${visits.length})` },
-          { id: 'waiting', label: `Waiting (${waitingCount})` },
-          { id: 'in', label: `Inside (${insideCount})` },
+          { id: 'all', label: t('gui.filterAllCount', { count: visits.length }) },
+          { id: 'waiting', label: t('gui.filterWaitingCount', { count: waitingCount }) },
+          { id: 'in', label: t('gui.filterInsideCount', { count: insideCount }) },
         ].map((item) => (
           <button
             key={item.id}
@@ -129,7 +133,7 @@ export default function GuardLiveVisitsStep({
 
       {!userIsOnShift && (
         <p className="shrink-0 rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
-          Off shift — view only.
+          {t('gui.offShiftViewOnly')}
         </p>
       )}
       {notice && (
@@ -149,16 +153,14 @@ export default function GuardLiveVisitsStep({
       {/* Scrollable visit card list */}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
         {loading ? (
-          <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">Loading visits…</p>
+          <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">{t('gui.loadingVisits')}</p>
         ) : filteredVisits.length === 0 ? (
           <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">
-            {filter === 'all'
-              ? 'No visits yet. Add a new visitor.'
-              : 'No visits in this filter.'}
+            {filter === 'all' ? t('gui.noVisitsYet') : t('gui.noVisitsFilter')}
           </p>
         ) : (
           filteredVisits.map((visit) => {
-            const decision = getVisitDecision(visit)
+            const decision = getVisitDecision(visit, t)
             const busy = actionVisitId === visit.id
             const isGeneral = visit.visitType === 'general'
             const isApproved = isGeneral
@@ -171,7 +173,7 @@ export default function GuardLiveVisitsStep({
                   ? 'gold'
                   : 'pending'
             const shieldTitle =
-              shieldVariant === 'green' ? 'Verified' : 'Resident approved'
+              shieldVariant === 'green' ? t('gui.shieldVerified') : t('gui.shieldApproved')
             const residents = residentsByVisit[visit.id]
 
             return (
@@ -190,18 +192,23 @@ export default function GuardLiveVisitsStep({
                       {visit.visitorName}
                     </p>
                     <p className="text-xs text-[#0B1F3A]/80 truncate mt-0.5">
-                      {visit.purpose}
-                      {isGeneral ? ' · General' : ''}
+                      {translateOccupation(visit.purpose, t)}
+                      {isGeneral ? ` · ${t('gui.general')}` : ''}
                     </p>
                     <p className="text-[11px] text-[#0B1F3A]/60 mt-0.5">
-                      {formatShortDateTime(visit.createdAt)}
+                      {formatShortDateTime(visit.createdAt, lang)}
                       {visit.gateStatus === 'in' && (
                         <span className="ml-1.5 font-bold text-[#15803d]">
-                          · {visit.visitorOtpVerified ? 'Inside, Verified' : 'Inside, Unverified'}
+                          ·{' '}
+                          {visit.visitorOtpVerified
+                            ? t('gui.insideVerified')
+                            : t('gui.insideUnverified')}
                         </span>
                       )}
                       {visit.gateStatus === 'out' && (
-                        <span className="ml-1.5 font-semibold text-[#0B1F3A]/70">· Out</span>
+                        <span className="ml-1.5 font-semibold text-[#0B1F3A]/70">
+                          · {t('status.out')}
+                        </span>
                       )}
                     </p>
                   </div>
@@ -225,7 +232,7 @@ export default function GuardLiveVisitsStep({
                         key={h.houseId}
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${getHouseChipClass(h.status)}`}
                       >
-                        {h.block}-{h.flat}: {getHouseStatusText(h.status)}
+                        {h.block}-{h.flat}: {getHouseStatusText(h.status, t)}
                       </span>
                     ))}
                   </div>
@@ -245,7 +252,7 @@ export default function GuardLiveVisitsStep({
                           className="inline-flex items-center gap-1 rounded-[8px] border border-[#93C5FD] bg-[#DCEEFF] px-2 py-1 font-bold text-[#0B1F3A]"
                         >
                           <PhoneGlyph className="w-3 h-3" />
-                          <span>Call</span>
+                          <span>{t('gui.call')}</span>
                         </button>
                       )}
                       <button
@@ -254,7 +261,7 @@ export default function GuardLiveVisitsStep({
                         disabled={busy || !decision.canMarkIn}
                         className="rounded-[8px] bg-[#38BDF8] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
                       >
-                        {busy ? '…' : 'Mark In'}
+                        {busy ? '…' : t('gui.markIn')}
                       </button>
                     </div>
                   )}
@@ -265,7 +272,7 @@ export default function GuardLiveVisitsStep({
                       disabled={busy}
                       className="shrink-0 rounded-[8px] border border-[#0B1F3A] bg-[#DCEEFF] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
                     >
-                      {busy ? '…' : 'Mark Out'}
+                      {busy ? '…' : t('gui.markOut')}
                     </button>
                   )}
                 </div>
@@ -290,7 +297,7 @@ export default function GuardLiveVisitsStep({
                           key={`${r.houseId}-${r.userId}`}
                           className="rounded-[8px] bg-[#DCEEFF]/50 px-2 py-1 text-[11px] text-[#0B1F3A]/70"
                         >
-                          {r.block}-{r.flat} {r.name} (No phone)
+                          {r.block}-{r.flat} {r.name} ({t('gui.noPhone')})
                         </span>
                       ),
                     )}
@@ -308,7 +315,7 @@ export default function GuardLiveVisitsStep({
         onClick={onNewVisitor}
         className="shrink-0 w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition"
       >
-        New Visitor
+        {t('gui.tabNewVisitor')}
       </button>
     </main>
   )
