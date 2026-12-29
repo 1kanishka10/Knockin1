@@ -17,7 +17,6 @@ const HINGLISH_WORDS = new Set([
   'pe',
   'aur',
   'ya',
-  'ke',
   'liye',
   'wala',
   'wale',
@@ -36,7 +35,6 @@ const HINGLISH_WORDS = new Set([
   'unhe',
   'unka',
   'unki',
-  'unka',
   'kaam',
   'ghar',
   'flat',
@@ -61,10 +59,6 @@ const HINGLISH_WORDS = new Set([
   'saaman',
 ])
 
-/**
- * Detect whether the speaker used Hindi/Hinglish ('hi-IN') or English ('en-IN')
- * from a transcript produced by Web Speech API (hi-IN).
- */
 export function detectSpeakerLanguage(transcript) {
   const clean = String(transcript || '').trim()
   if (!clean) return 'hi-IN'
@@ -85,21 +79,21 @@ export function detectSpeakerLanguage(transcript) {
   return hindiHits >= 1 ? 'hi-IN' : 'en-IN'
 }
 
-/**
- * Check which required visitor fields are missing.
- */
-export function getMissingVisitorFields({ name, phone, occupation, visitType, houses }, speakerLang = 'en-IN') {
+export function getMissingVisitorFields(
+  { name, phone, occupation, visitType, houses },
+  speakerLang = 'en-IN',
+) {
   const isHi = String(speakerLang || '').toLowerCase().startsWith('hi')
   const missing = []
 
   if (!String(name || '').trim()) {
-    missing.push(isHi ? 'नाम' : 'Visitor Name')
+    missing.push(isHi ? 'नाम' : 'visitor name')
   }
   if (sanitizePhoneDigits(phone).length !== 10) {
-    missing.push(isHi ? '10 अंकों का फ़ोन नंबर' : '10-Digit Phone Number')
+    missing.push(isHi ? '10 अंकों का फ़ोन नंबर' : '10-digit phone number')
   }
   if (!String(occupation || '').trim()) {
-    missing.push(isHi ? 'काम या उद्देश्य' : 'Occupation / Purpose')
+    missing.push(isHi ? 'काम या कारण' : 'occupation or purpose')
   }
 
   const hasValidHouse =
@@ -108,7 +102,7 @@ export function getMissingVisitorFields({ name, phone, occupation, visitType, ho
     houses.some((h) => String(h?.block || '').trim() && String(h?.flat || '').trim())
 
   if (visitType !== 'general' && !hasValidHouse) {
-    missing.push(isHi ? 'फ़्लैट नंबर या जनरल' : 'Flat or General')
+    missing.push(isHi ? 'फ़्लैट नंबर या सामान्य' : 'flat number or General')
   }
 
   return missing
@@ -118,14 +112,14 @@ export function buildMissingPrompt(missingFields, speakerLang = 'en-IN') {
   const isHi = String(speakerLang || '').toLowerCase().startsWith('hi')
   if (!missingFields || missingFields.length === 0) return ''
   if (isHi) {
-    return `कृपया बताइए: ${missingFields.join(', ')}`
+    return `कृपया बताइए: ${missingFields.join(', ')}।`
   }
-  return `Please tell: ${missingFields.join(', ')}`
+  return `Please provide: ${missingFields.join(', ')}.`
 }
 
-export function formatShiftSummary(shifts) {
+export function formatShiftSummary(shifts, t) {
   if (!Array.isArray(shifts) || shifts.length === 0) {
-    return 'No Shift Set'
+    return t ? t('shift.noShiftSet') : 'No shift set'
   }
   const active = shifts.find((s) => s.isActive) || shifts[0]
   if (active.shiftStartTime && active.shiftEndTime) {
@@ -134,7 +128,7 @@ export function formatShiftSummary(shifts) {
   if (active.shiftStart && active.shiftEnd) {
     return `${active.shiftStart} – ${active.shiftEnd}`
   }
-  return active.gateName || 'Shift Set'
+  return active.gateName || (t ? t('shift.shiftSet') : 'Shift set')
 }
 
 function formatTime12(timeStr) {
@@ -144,13 +138,13 @@ function formatTime12(timeStr) {
   if (!Number.isFinite(h) || !Number.isFinite(m)) return timeStr
   const suffix = h >= 12 ? 'PM' : 'AM'
   const hour12 = h % 12 === 0 ? 12 : h % 12
-  return m === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
+  return m === 0 ? `${hour12}:00 ${suffix}` : `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
-export function formatShortDateTime(value) {
+export function formatShortDateTime(value, lang = 'en') {
   if (!value) return ''
   try {
-    return new Date(value).toLocaleString('en-IN', {
+    return new Date(value).toLocaleString(lang === 'hi' ? 'hi-IN' : 'en-IN', {
       hour: '2-digit',
       minute: '2-digit',
       day: '2-digit',
@@ -161,8 +155,8 @@ export function formatShortDateTime(value) {
   }
 }
 
-export function formatDestinationShort(visitType, houses) {
-  if (visitType === 'general') return 'General'
+export function formatDestinationShort(visitType, houses, generalLabel = 'General') {
+  if (visitType === 'general') return generalLabel
   const valid = (houses || [])
     .map((h) => ({
       block: String(h?.block || '').trim().toUpperCase(),

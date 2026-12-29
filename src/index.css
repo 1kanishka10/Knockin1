@@ -10,6 +10,16 @@
   --breakpoint-lg: 9999rem;
   --breakpoint-xl: 9999rem;
   --breakpoint-2xl: 9999rem;
+  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --color-navy: #0B1F3A;
+  --color-navy-hover: #153055;
+  --color-ice: #F3F7FB;
+  --color-ice-soft: #EBF3FA;
+  --color-ice-tint: #DCEBFA;
+  --color-ice-border: #CFE0F0;
+  --color-ice-strong: #9DBFE0;
+  --color-ink-muted: #475E7B;
+  --color-accent: #0C6BA3;
 }
 
 @layer base {
@@ -21,8 +31,19 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #061121;
+    font-family: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #081526;
+    color: #0B1F3A;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
   }
 
   *,
@@ -40,9 +61,9 @@
   display: flex;
   justify-content: center;
   background:
-    radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 40%),
-    radial-gradient(circle at 80% 85%, rgba(125, 211, 252, 0.1), transparent 42%),
-    #061121;
+    radial-gradient(circle at 22% 16%, rgba(12, 107, 163, 0.16), transparent 44%),
+    radial-gradient(circle at 80% 84%, rgba(157, 191, 224, 0.10), transparent 46%),
+    #081526;
 }
 
 .mobile-shell {
@@ -53,7 +74,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background-color: #f0f7ff;
+  background-color: #F3F7FB;
   /* Strict containing block so fixed/absolute descendants never leak outside */
   transform: translateZ(0);
   contain: layout paint style;
@@ -62,8 +83,8 @@
 
 @media (min-width: 431px) {
   .mobile-shell {
-    border-inline: 1px solid rgba(125, 211, 252, 0.22);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+    border-inline: 1px solid rgba(157, 191, 224, 0.2);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -76,7 +97,7 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(11, 31, 58, 0.25) transparent;
+  scrollbar-color: rgba(11, 31, 58, 0.18) transparent;
 }
 
 .mobile-scroll::-webkit-scrollbar {
@@ -88,6 +109,123 @@
 }
 
 .mobile-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(11, 31, 58, 0.25);
+  background-color: rgba(11, 31, 58, 0.18);
   border-radius: 9999px;
+}
+
+/* Smooth subtle scrollbar for inner drawer/list areas */
+.app-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11, 31, 58, 0.18) transparent;
+}
+
+.app-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.app-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.app-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(11, 31, 58, 0.18);
+  border-radius: 9999px;
+}
+
+/* Smooth connected splash -> login logo choreography */
+@keyframes knockin-logo-emerge {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-logo-emerge {
+  animation: knockin-logo-emerge 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes knockin-glow-breathe {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.animate-glow-breathe {
+  animation: knockin-glow-breathe 2.6s ease-in-out infinite;
+}
+
+@keyframes knockin-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: knockin-fade-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-backdrop-layer {
+  transition:
+    height 780ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 780ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: height, border-radius;
+}
+
+.splash-logo-stage {
+  transition: transform 780ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.splash-tagline-stage {
+  transition:
+    transform 780ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 450ms ease;
+  will-change: transform, opacity;
+}
+
+.splash-card-stage {
+  transition:
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1) 180ms,
+    opacity 500ms ease 200ms;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-logo-emerge,
+  .animate-glow-breathe,
+  .animate-fade-up {
+    animation: none;
+  }
+  .splash-backdrop-layer,
+  .splash-logo-stage,
+  .splash-tagline-stage,
+  .splash-card-stage {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+}
+
+/* Calm focus ring utility */
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(12, 107, 163, 0.25);
 }

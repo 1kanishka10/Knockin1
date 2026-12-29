@@ -1,6 +1,10 @@
-import VisitorPhoto from '../VisitorPhoto.jsx'
+import { useLanguage } from '../../context/languageHelpers.js'
 import { sanitizePhoneDigits } from '../../utils/phone.js'
+import VisitorPhoto from '../VisitorPhoto.jsx'
 import { OCCUPATION_OPTIONS } from './guardHelpers.js'
+
+const INPUT_CLASS =
+  'min-h-10 w-full rounded-xl border border-[#CFE0F0] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:outline-none focus:ring-2 focus:ring-[#0C6BA3]/15 transition'
 
 function scrollFocusedIntoView(event) {
   const el = event?.currentTarget
@@ -14,11 +18,6 @@ function scrollFocusedIntoView(event) {
   }, 150)
 }
 
-/**
- * Full Visitor Profile step (Step 3 of 4).
- * Scrollable field list inside 100dvh with a pinned bottom action bar so
- * the mobile keyboard never hides the primary button.
- */
 export default function GuardProfileStep({
   name,
   phone,
@@ -43,59 +42,58 @@ export default function GuardProfileStep({
   onBack,
   onSubmit,
 }) {
+  const { t } = useLanguage()
   const selectedOccupation = OCCUPATION_OPTIONS.includes(occupation) ? occupation : 'Other'
 
   return (
-    <form onSubmit={onSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-      <div className="shrink-0 flex items-center justify-between gap-2 px-4 pt-3.5 pb-2 border-b border-[#DCEEFF]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {photoPreviewUrl ? (
-            <img
-              src={photoPreviewUrl}
-              alt="Visitor"
-              className="w-11 h-11 rounded-[10px] object-cover border-2 border-[#93C5FD] shrink-0"
-            />
-          ) : uploadedPhotoPath ? (
-            <VisitorPhoto
-              path={uploadedPhotoPath}
-              alt={name || 'Visitor'}
-              className="w-11 h-11 rounded-[10px] object-cover border-2 border-[#93C5FD] bg-[#DCEEFF] shrink-0"
-            />
-          ) : null}
-          <div className="min-w-0">
-            <h2 className="text-[17px] font-bold text-[#0B1F3A] leading-tight truncate">
-              Full Visitor Profile
-            </h2>
-            <button
-              type="button"
-              onClick={onRetakePhoto}
-              className="text-xs font-semibold text-[#0284C7] underline underline-offset-2"
-            >
-              Retake Photo
-            </button>
-          </div>
+    <form
+      onSubmit={onSubmit}
+      className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#F3F7FB]"
+    >
+      <div className="shrink-0 flex items-center gap-3 px-4 py-3 bg-white border-b border-[#EBF3FA]">
+        {photoPreviewUrl ? (
+          <img
+            src={photoPreviewUrl}
+            alt={t('common.visitor')}
+            className="w-11 h-11 rounded-xl object-cover border border-[#CFE0F0] shrink-0"
+          />
+        ) : uploadedPhotoPath ? (
+          <VisitorPhoto
+            path={uploadedPhotoPath}
+            alt={name || t('common.visitor')}
+            className="w-11 h-11 rounded-xl object-cover border border-[#CFE0F0] bg-[#EBF3FA] shrink-0"
+          />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-bold text-[#0B1F3A] leading-tight truncate">
+            {t('gp.title')}
+          </h2>
+          <button
+            type="button"
+            onClick={onRetakePhoto}
+            className="text-xs font-semibold text-[#0C6BA3] hover:underline"
+          >
+            {t('gp.retakePhoto')}
+          </button>
         </div>
-        <span className="shrink-0 rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2.5 py-0.5 text-[11px] font-bold text-[#0B1F3A]">
-          Step 3 of 4
-        </span>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-          Visitor Name
+      <div className="flex-1 min-h-0 overflow-y-auto app-scroll px-4 py-3.5 flex flex-col gap-3">
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-[#0B1F3A]">{t('gp.visitorName')}</span>
           <input
             type="text"
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
             onFocus={scrollFocusedIntoView}
-            placeholder="Full Name"
+            placeholder={t('gp.namePlaceholder')}
             autoComplete="off"
-            className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
+            className={INPUT_CLASS}
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-          Phone Number
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-[#0B1F3A]">{t('gp.phoneLabel')}</span>
           <input
             type="tel"
             inputMode="numeric"
@@ -103,24 +101,24 @@ export default function GuardProfileStep({
             value={phone}
             onChange={(e) => onPhoneChange(sanitizePhoneDigits(e.target.value))}
             onFocus={scrollFocusedIntoView}
-            placeholder="10-Digit Mobile Number"
+            placeholder={t('gp.phonePlaceholder')}
             autoComplete="off"
-            className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium tabular-nums text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
+            className={`${INPUT_CLASS} tabular-nums`}
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-          Occupation / Purpose
+        <label className="flex flex-col gap-1">
+          <span className="text-xs font-semibold text-[#0B1F3A]">{t('gp.occupationLabel')}</span>
           <div className="flex gap-2">
             <select
               value={selectedOccupation}
               onChange={(e) => onOccupationSelect(e.target.value)}
               onFocus={scrollFocusedIntoView}
-              className="w-[44%] rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] focus:border-[#0B1F3A] focus:outline-none"
+              className="w-[44%] min-h-10 rounded-xl border border-[#CFE0F0] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] focus:border-[#0C6BA3] focus:outline-none focus:ring-2 focus:ring-[#0C6BA3]/15"
             >
               {OCCUPATION_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {t(`gp.occ.${opt}`)}
                 </option>
               ))}
             </select>
@@ -129,36 +127,36 @@ export default function GuardProfileStep({
               value={occupation}
               onChange={(e) => onOccupationChange(e.target.value)}
               onFocus={scrollFocusedIntoView}
-              placeholder="Purpose"
-              className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
+              placeholder={t('gp.purposePlaceholder')}
+              className="flex-1 min-w-0 min-h-10 rounded-xl border border-[#CFE0F0] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:outline-none focus:ring-2 focus:ring-[#0C6BA3]/15"
             />
           </div>
         </label>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold text-[#0B1F3A]">Destination</span>
-          <div className="flex gap-2">
+          <span className="text-xs font-semibold text-[#0B1F3A]">{t('gp.destination')}</span>
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EBF3FA] p-1 border border-[#CFE0F0]">
             <button
               type="button"
               onClick={() => onVisitTypeChange('houses')}
-              className={`flex-1 rounded-[12px] border-2 py-2 px-3 text-sm font-semibold transition ${
+              className={`rounded-lg py-2 text-xs font-semibold transition focus-ring ${
                 visitType !== 'general'
-                  ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
-                  : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
+                  ? 'bg-[#0B1F3A] text-white shadow-xs'
+                  : 'text-[#475E7B] hover:text-[#0B1F3A]'
               }`}
             >
-              Specific Flat(s)
+              {t('gp.specificFlats')}
             </button>
             <button
               type="button"
               onClick={() => onVisitTypeChange('general')}
-              className={`flex-1 rounded-[12px] border-2 py-2 px-3 text-sm font-semibold transition ${
+              className={`rounded-lg py-2 text-xs font-semibold transition focus-ring ${
                 visitType === 'general'
-                  ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
-                  : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
+                  ? 'bg-[#0B1F3A] text-white shadow-xs'
+                  : 'text-[#475E7B] hover:text-[#0B1F3A]'
               }`}
             >
-              General
+              {t('gp.general')}
             </button>
           </div>
 
@@ -168,28 +166,28 @@ export default function GuardProfileStep({
                 <div key={idx} className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="Block (e.g. B)"
+                    placeholder={t('gp.blockPlaceholder')}
                     value={house.block}
                     onChange={(e) => onHouseChange(idx, 'block', e.target.value)}
                     onFocus={scrollFocusedIntoView}
-                    aria-label={`Block ${idx + 1}`}
-                    className="w-[36%] rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
+                    aria-label={`${t('gp.blockPlaceholder')} ${idx + 1}`}
+                    className="w-[38%] min-h-10 rounded-xl border border-[#CFE0F0] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:outline-none"
                   />
                   <input
                     type="text"
-                    placeholder="Flat (e.g. 204)"
+                    placeholder={t('gp.flatPlaceholder')}
                     value={house.flat}
                     onChange={(e) => onHouseChange(idx, 'flat', e.target.value)}
                     onFocus={scrollFocusedIntoView}
-                    aria-label={`Flat ${idx + 1}`}
-                    className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
+                    aria-label={`${t('gp.flatPlaceholder')} ${idx + 1}`}
+                    className="flex-1 min-w-0 min-h-10 rounded-xl border border-[#CFE0F0] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#475E7B]/55 focus:border-[#0C6BA3] focus:outline-none"
                   />
                   {houses.length > 1 && (
                     <button
                       type="button"
                       onClick={() => onRemoveHouse(idx)}
-                      aria-label={`Remove Flat ${idx + 1}`}
-                      className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 text-sm font-bold text-[#0B1F3A]"
+                      aria-label={`${t('common.remove')} ${idx + 1}`}
+                      className="rounded-xl border border-[#CFE0F0] bg-white px-3 text-xs font-bold text-[#475E7B] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
                     >
                       ✕
                     </button>
@@ -199,9 +197,9 @@ export default function GuardProfileStep({
               <button
                 type="button"
                 onClick={onAddHouse}
-                className="self-start text-xs font-bold text-[#0284C7] underline underline-offset-2"
+                className="self-start text-xs font-semibold text-[#0C6BA3] hover:underline"
               >
-                + Add Another Flat
+                {t('gp.addFlat')}
               </button>
             </div>
           )}
@@ -211,43 +209,42 @@ export default function GuardProfileStep({
           <button
             type="button"
             onClick={onReadAloud}
-            className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-[#DCEEFF] py-2 px-3 text-xs font-bold text-[#0B1F3A] hover:brightness-95 transition"
+            className="flex-1 min-h-9 rounded-xl border border-[#CFE0F0] bg-[#EBF3FA] py-2 px-3 text-xs font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] transition focus-ring"
           >
-            {speaking ? 'Speaking…' : 'Review & Read Aloud'}
+            {speaking ? t('gp.speaking') : t('gp.readAloud')}
           </button>
           <button
             type="button"
             onClick={onClearAndReenter}
-            className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white py-2 px-3 text-xs font-bold text-[#0B1F3A] hover:bg-[#DCEEFF]/40 transition"
+            className="flex-1 min-h-9 rounded-xl border border-[#CFE0F0] bg-white py-2 px-3 text-xs font-semibold text-[#475E7B] hover:bg-[#EBF3FA] hover:text-[#0B1F3A] transition focus-ring"
           >
-            Clear & Re-enter
+            {t('gp.clearReenter')}
           </button>
         </div>
 
         {formError && (
           <p
             role="alert"
-            className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]"
+            className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
           >
             {formError}
           </p>
         )}
       </div>
 
-      {/* Pinned footer bar: always stays above mobile keyboard */}
-      <div className="shrink-0 px-4 py-2.5 border-t border-[#DCEEFF] bg-white flex gap-2.5">
+      <div className="shrink-0 px-4 py-3 border-t border-[#EBF3FA] bg-white flex gap-2.5">
         <button
           type="button"
           onClick={onBack}
-          className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold"
+          className="min-h-11 rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold hover:bg-[#EBF3FA] transition focus-ring"
         >
-          Back
+          {t('common.back')}
         </button>
         <button
           type="submit"
-          className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition"
+          className="flex-1 min-h-11 rounded-xl bg-[#0B1F3A] text-white py-2.5 px-4 text-sm font-semibold hover:bg-[#153055] active:scale-[0.99] transition focus-ring"
         >
-          Continue to OTP
+          {t('gp.continueOtp')}
         </button>
       </div>
     </form>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLanguage } from '../../context/languageHelpers.js'
 import { CameraGlyph, PersonGlyph } from './GuardIcons.jsx'
 
 function stopStreamTracks(stream) {
@@ -12,25 +13,20 @@ function stopStreamTracks(stream) {
   }
 }
 
-function formatCameraError(err) {
+function getCameraErrorKey(err) {
   const name = err?.name || ''
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Camera permission was denied. Allow camera access in your browser settings and tap Retry.'
+    return 'gc.errDenied'
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
-    return 'No camera was found on this device.'
+    return 'gc.errNotFound'
   }
   if (name === 'NotReadableError' || name === 'TrackStartError') {
-    return 'Camera is currently in use by another app. Close it and tap Retry.'
+    return 'gc.errBusy'
   }
-  return err?.message || 'Could not open the camera. Please try again.'
+  return 'gc.errCapture'
 }
 
-/**
- * Guard live camera capture step matching docs/guard-prototype.html.
- * Requests camera permission immediately on mount, stops all media tracks on
- * capture/back/pagehide/unmount, and fits inside 100dvh without page scroll.
- */
 export default function GuardCameraStep({
   previewUrl,
   hasExistingPhoto = false,
@@ -39,6 +35,7 @@ export default function GuardCameraStep({
   onContinue,
   facingMode = 'environment',
 }) {
+  const { t, trErr } = useLanguage()
   const [cameraOpen, setCameraOpen] = useState(false)
   const [opening, setOpening] = useState(false)
   const [cameraError, setCameraError] = useState(null)
@@ -79,7 +76,7 @@ export default function GuardCameraStep({
   const openCamera = useCallback(async () => {
     setCameraError(null)
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraError('Live camera is not supported in this browser.')
+      setCameraError({ fallback: 'gc.errUnsupported' })
       return
     }
 
@@ -122,12 +119,11 @@ export default function GuardCameraStep({
       if (mountedRef.current && requestIdRef.current === requestId) {
         setOpening(false)
         setCameraOpen(false)
-        setCameraError(formatCameraError(err))
+        setCameraError({ raw: '', fallback: getCameraErrorKey(err) })
       }
     }
   }, [facingMode, stopCamera])
 
-  // Auto-request camera permission on entering this step if no photo is taken yet.
   useEffect(() => {
     mountedRef.current = true
     const handlePageHide = () => stopCamera(false)
@@ -141,11 +137,9 @@ export default function GuardCameraStep({
       window.removeEventListener('pagehide', handlePageHide)
       stopCamera(false)
     }
-    // Intentionally run auto-open only on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Attach live stream once <video> mounts.
   useEffect(() => {
     if (cameraOpen && videoRef.current && streamRef.current) {
       videoRef.current.srcObject = streamRef.current
@@ -159,7 +153,7 @@ export default function GuardCameraStep({
   function handleCapture() {
     const video = videoRef.current
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
-      setCameraError('Camera is still starting. Wait a moment and tap Click Photo again.')
+      setCameraError({ fallback: 'gc.errStillStarting' })
       return
     }
 
@@ -169,7 +163,7 @@ export default function GuardCameraStep({
     const ctx = canvas.getContext('2d')
     if (!ctx) {
       stopCamera(true)
-      setCameraError('Could not capture photo. Please try again.')
+      setCameraError({ fallback: 'gc.errCapture' })
       return
     }
 
@@ -180,7 +174,7 @@ export default function GuardCameraStep({
       (blob) => {
         if (!mountedRef.current) return
         if (!blob) {
-          setCameraError('Could not save captured photo. Please try again.')
+          setCameraError({ fallback: 'gc.errSavePhoto' })
           return
         }
         setCameraError(null)
@@ -199,17 +193,13 @@ export default function GuardCameraStep({
   const canContinue = Boolean(previewUrl || hasExistingPhoto)
 
   return (
-    <main className="flex-1 min-h-0 flex flex-col gap-3.5 p-4 overflow-hidden">
-      <div className="shrink-0 flex items-center justify-between gap-2">
-        <h2 className="text-[19px] font-bold text-[#0B1F3A]">Visitor Live Photo</h2>
-        <span className="rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2.5 py-0.5 text-[11px] font-bold text-[#0B1F3A]">
-          Step 2 of 4
-        </span>
+    <main className="flex-1 min-h-0 flex flex-col gap-3.5 p-4 overflow-hidden bg-[#F3F7FB]">
+      <div className="shrink-0">
+        <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">{t('gc.title')}</h2>
       </div>
 
-      {/* Camera / Preview frame */}
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
-        <div className="relative w-full h-full max-h-[340px] rounded-[16px] bg-black overflow-hidden flex items-center justify-center border-2 border-[#93C5FD]">
+        <div className="relative w-full h-full max-h-[340px] rounded-2xl bg-[#0B1F3A] overflow-hidden flex items-center justify-center border border-[#CFE0F0] shadow-xs">
           {cameraOpen ? (
             <>
               <video
@@ -223,24 +213,24 @@ export default function GuardCameraStep({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 flex items-center justify-center p-6"
               >
-                <div className="w-[62%] max-w-[200px] aspect-[3/4] rounded-full border-2 border-dashed border-[#DCEEFF]/85" />
+                <div className="w-[62%] max-w-[200px] aspect-[3/4] rounded-full border-2 border-dashed border-[#DCEBFA]/85" />
               </div>
             </>
           ) : previewUrl ? (
             <img
               src={previewUrl}
-              alt="Captured Visitor"
+              alt={t('gc.capturedAlt')}
               className="w-full h-full object-cover"
             />
           ) : (
             <div className="flex flex-col items-center justify-center gap-3 px-6 text-center text-white">
-              <PersonGlyph className="w-16 h-16 text-white/75" />
-              <p className="text-sm font-medium text-white/90">
+              <PersonGlyph className="w-16 h-16 text-white/70" />
+              <p className="text-xs font-medium text-[#CBE0F5] leading-relaxed">
                 {opening
-                  ? 'Requesting camera permission…'
+                  ? t('gc.requesting')
                   : cameraError
-                    ? 'Camera permission needed'
-                    : 'Tap Open Camera to take a live photo.'}
+                    ? t('gc.permissionNeeded')
+                    : t('gc.tapOpenHint')}
               </p>
             </div>
           )}
@@ -250,70 +240,75 @@ export default function GuardCameraStep({
       {cameraError && (
         <p
           role="alert"
-          className="shrink-0 rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]"
+          className="shrink-0 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
         >
-          {cameraError}
+          {trErr(cameraError.raw, cameraError.fallback)}
         </p>
       )}
 
-      {/* Pinned action bar */}
-      <div className="shrink-0 flex flex-col gap-2">
+      <div className="shrink-0 flex gap-2.5">
         {cameraOpen ? (
-          <div className="flex gap-2.5">
+          <>
             <button
               type="button"
               onClick={handleBackClick}
-              className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-4 text-[15px] font-semibold"
+              className="min-h-11 rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold hover:bg-[#EBF3FA] transition focus-ring"
             >
-              Back
+              {t('common.back')}
             </button>
             <button
               type="button"
               onClick={handleCapture}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-4 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition"
+              className="flex-1 min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] text-white py-2.5 px-4 text-sm font-semibold hover:bg-[#153055] active:scale-[0.99] transition focus-ring"
             >
-              <CameraGlyph />
-              <span>Click Photo</span>
+              <CameraGlyph className="w-4 h-4" />
+              <span>{t('gc.clickPhoto')}</span>
             </button>
-          </div>
+          </>
         ) : previewUrl ? (
-          <div className="flex gap-2.5">
+          <>
             <button
               type="button"
               onClick={openCamera}
               disabled={opening}
-              className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-3 text-[15px] font-semibold"
+              className="flex-1 min-h-11 rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] py-2.5 px-3 text-sm font-semibold hover:bg-[#EBF3FA] transition focus-ring"
             >
-              Retake Photo
+              {t('gc.retakePhoto')}
             </button>
             <button
               type="button"
               onClick={onContinue}
               disabled={!canContinue}
-              className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-3 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition disabled:opacity-45"
+              className="flex-1 min-h-11 rounded-xl bg-[#0B1F3A] text-white py-2.5 px-3 text-sm font-semibold hover:bg-[#153055] active:scale-[0.99] transition focus-ring disabled:opacity-45"
             >
-              Continue to Profile
+              {t('gc.continueProfile')}
             </button>
-          </div>
+          </>
         ) : (
-          <div className="flex gap-2.5">
+          <>
             <button
               type="button"
               onClick={handleBackClick}
-              className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-4 text-[15px] font-semibold"
+              className="min-h-11 rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold hover:bg-[#EBF3FA] transition focus-ring"
             >
-              Back
+              {t('common.back')}
             </button>
             <button
               type="button"
               onClick={openCamera}
               disabled={opening}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-4 text-[15px] font-bold disabled:opacity-50"
+              className="flex-1 min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0B1F3A] text-white py-2.5 px-4 text-sm font-semibold hover:bg-[#153055] transition focus-ring disabled:opacity-50"
             >
-              <CameraGlyph />
-              <span>{opening ? 'Opening Camera…' : cameraError ? 'Retry Camera' : 'Open Camera'}</span>
+              <CameraGlyph className="w-4 h-4" />
+              <span>
+                {opening
+                  ? t('gc.openingCamera')
+                  : cameraError
+                    ? t('gc.retryCamera')
+                    : t('gc.openCamera')}
+              </span>
             </button>
-          </div>
+          </>
         )}
       </div>
     </main>

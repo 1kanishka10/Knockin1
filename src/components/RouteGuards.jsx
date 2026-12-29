@@ -5,8 +5,12 @@ import { useLanguage } from '../context/languageHelpers.js'
 function AuthLoading() {
   const { t } = useLanguage()
   return (
-    <main className="p-4">
-      <p>{t('common.loadingAccount')}</p>
+    <main className="h-dvh w-full bg-[#F3F7FB] flex flex-col items-center justify-center gap-3 px-6">
+      <div
+        aria-hidden="true"
+        className="h-7 w-7 rounded-full border-2 border-[#CFE0F0] border-t-[#0B1F3A] animate-spin"
+      />
+      <p className="text-xs font-medium text-[#475E7B]">{t('common.loadingAccount')}</p>
     </main>
   )
 }
@@ -14,19 +18,19 @@ function AuthLoading() {
 function AuthError({ message, onRetry }) {
   const { t, trErr } = useLanguage()
   return (
-    <main className="min-h-dvh w-full bg-[#F0F7FF] p-5 flex flex-col items-center justify-center gap-4">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-[#BAE6FD] p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
-        <h1 className="text-2xl font-extrabold text-[#0B1F3A]">Knockin</h1>
+    <main className="h-dvh w-full bg-[#F3F7FB] p-5 flex flex-col items-center justify-center">
+      <div className="w-full rounded-2xl bg-white border border-[#CFE0F0] p-5 shadow-xs flex flex-col gap-4">
+        <h1 className="text-lg font-bold text-[#0B1F3A]">{t('brand.name')}</h1>
         <p
           role="alert"
-          className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
+          className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3.5 py-2.5 text-xs font-medium text-[#991B1B]"
         >
           {trErr(message)}
         </p>
         <button
           type="button"
           onClick={onRetry}
-          className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] transition"
+          className="min-h-11 w-full rounded-xl bg-[#0B1F3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#153055] transition focus-ring"
         >
           {t('common.retry')}
         </button>

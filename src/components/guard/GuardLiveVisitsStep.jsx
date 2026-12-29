@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useLanguage } from '../../context/languageHelpers.js'
+import { RefreshIcon } from '../AppIcons.jsx'
 import VisitorPhoto from '../VisitorPhoto.jsx'
 import { formatShortDateTime } from './guardHelpers.js'
 import { GuardShieldIcon, PhoneGlyph } from './GuardIcons.jsx'
@@ -6,34 +8,34 @@ import { GuardShieldIcon, PhoneGlyph } from './GuardIcons.jsx'
 function getHouseChipClass(status) {
   switch (status) {
     case 'approved':
-      return 'bg-[#dcfce7] border-[#16a34a]/50 text-[#14532d]'
+      return 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
     case 'rejected':
-      return 'bg-red-50 border-red-300 text-[#991b1b]'
+      return 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
     case 'unexpected':
-      return 'bg-amber-100 border-amber-400 text-amber-900'
+      return 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
     default:
-      return 'bg-[#DCEEFF] border-[#93C5FD] text-[#0B1F3A]'
+      return 'bg-[#EBF3FA] border-[#CFE0F0] text-[#0B1F3A]'
   }
 }
 
-function getHouseStatusText(status) {
+function getHouseStatusText(status, t) {
   switch (status) {
     case 'approved':
-      return 'Approved'
+      return t('status.approved')
     case 'rejected':
-      return 'Declined'
+      return t('status.declined')
     case 'unexpected':
-      return 'Alert'
+      return t('status.alert')
     default:
-      return 'Waiting'
+      return t('status.waiting')
   }
 }
 
-function getVisitDecision(visit) {
+function getVisitDecision(visit, t) {
   if (visit.visitType === 'general') {
     return visit.visitorOtpVerified
-      ? { canMarkIn: true, note: 'OTP verified — ready to mark in.' }
-      : { canMarkIn: false, note: 'OTP required before marking in.' }
+      ? { canMarkIn: true, note: t('gl.noteOtpVerified') }
+      : { canMarkIn: false, note: t('gl.noteOtpRequired') }
   }
   const houses = visit.houses || []
   const anyApproved = houses.some((h) => h.status === 'approved')
@@ -48,25 +50,23 @@ function getVisitDecision(visit) {
       .join(', ')
     return {
       canMarkIn: true,
-      note: anyUnexpected ? `Approved: ${flats} (alert elsewhere)` : `Approved: ${flats}`,
+      note: anyUnexpected
+        ? t('gl.noteApprovedAlert', { flats })
+        : t('gl.noteApproved', { flats }),
     }
   }
   if (allNo) {
     return {
       canMarkIn: false,
-      note: anyUnexpected ? 'Unexpected visitor alert' : 'Declined by resident(s)',
+      note: anyUnexpected ? t('gl.noteUnexpected') : t('gl.noteDeclined'),
     }
   }
   return {
     canMarkIn: false,
-    note: anyUnexpected ? 'Waiting (alert reported)' : 'Waiting for approval',
+    note: anyUnexpected ? t('gl.noteWaitingAlert') : t('gl.noteWaiting'),
   }
 }
 
-/**
- * Live Gate Visits screen with compact cards, small shields, internal scroll,
- * and pinned New Visitor button.
- */
 export default function GuardLiveVisitsStep({
   visits,
   loading,
@@ -81,7 +81,8 @@ export default function GuardLiveVisitsStep({
   onLoadResidents,
   onNewVisitor,
 }) {
-  const [filter, setFilter] = useState('all') // 'all' | 'waiting' | 'in'
+  const { lang, t } = useLanguage()
+  const [filter, setFilter] = useState('all')
 
   const filteredVisits = (visits || []).filter((visit) => {
     if (filter === 'waiting') return visit.gateStatus === 'waiting'
@@ -93,33 +94,35 @@ export default function GuardLiveVisitsStep({
   const insideCount = (visits || []).filter((v) => v.gateStatus === 'in').length
 
   return (
-    <main className="flex-1 min-h-0 flex flex-col gap-2.5 p-4 overflow-hidden">
+    <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden bg-[#F3F7FB]">
       <div className="shrink-0 flex items-center justify-between gap-2">
-        <h2 className="text-[18px] font-bold text-[#0B1F3A]">Live Gate Visits</h2>
+        <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">{t('gl.title')}</h2>
         <button
           type="button"
           onClick={onRefresh}
-          className="rounded-[10px] border-2 border-[#93C5FD] bg-white px-2.5 py-1 text-xs font-bold text-[#0B1F3A] hover:bg-[#DCEEFF]/50 transition"
+          aria-label={t('common.refresh')}
+          title={t('common.refresh')}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring"
         >
-          Refresh
+          <RefreshIcon className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Compact filter pills */}
-      <div className="shrink-0 flex gap-1.5">
+      {/* Uniform Segmented Filter Tabs */}
+      <div className="shrink-0 grid grid-cols-3 gap-1 rounded-xl bg-[#EBF3FA] p-1 border border-[#CFE0F0]">
         {[
-          { id: 'all', label: `All (${visits.length})` },
-          { id: 'waiting', label: `Waiting (${waitingCount})` },
-          { id: 'in', label: `Inside (${insideCount})` },
+          { id: 'all', label: t('gl.filterAll', { count: visits.length }) },
+          { id: 'waiting', label: t('gl.filterWaiting', { count: waitingCount }) },
+          { id: 'in', label: t('gl.filterInside', { count: insideCount }) },
         ].map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => setFilter(item.id)}
-            className={`rounded-full px-3 py-1 text-[11px] font-bold border transition ${
+            className={`rounded-lg px-2 py-1.5 text-[11px] font-semibold transition focus-ring ${
               filter === item.id
-                ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
-                : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
+                ? 'bg-[#0B1F3A] text-white shadow-xs'
+                : 'text-[#475E7B] hover:text-[#0B1F3A]'
             }`}
           >
             {item.label}
@@ -128,37 +131,34 @@ export default function GuardLiveVisitsStep({
       </div>
 
       {!userIsOnShift && (
-        <p className="shrink-0 rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
-          Off shift — view only.
+        <p className="shrink-0 rounded-xl bg-[#FFFBEB] border border-[#FDE68A] px-3 py-2 text-xs font-medium text-[#92400E]">
+          {t('gl.offShiftHint')}
         </p>
       )}
       {notice && (
-        <p className="shrink-0 rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
+        <p className="shrink-0 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-medium text-[#065F46]">
           {notice}
         </p>
       )}
       {error && (
         <p
           role="alert"
-          className="shrink-0 rounded-[12px] bg-red-50 border border-red-400 px-3 py-1.5 text-xs font-semibold text-[#c62828]"
+          className="shrink-0 rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
         >
           {error}
         </p>
       )}
 
-      {/* Scrollable visit card list */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
+      <div className="flex-1 min-h-0 overflow-y-auto app-scroll flex flex-col gap-2.5 pr-0.5">
         {loading ? (
-          <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">Loading visits…</p>
+          <p className="text-xs font-medium text-[#475E7B] py-8 text-center">{t('gl.loading')}</p>
         ) : filteredVisits.length === 0 ? (
-          <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">
-            {filter === 'all'
-              ? 'No visits yet. Add a new visitor.'
-              : 'No visits in this filter.'}
+          <p className="text-xs font-medium text-[#475E7B] py-8 text-center">
+            {filter === 'all' ? t('gl.emptyAll') : t('gl.emptyFiltered')}
           </p>
         ) : (
           filteredVisits.map((visit) => {
-            const decision = getVisitDecision(visit)
+            const decision = getVisitDecision(visit, t)
             const busy = actionVisitId === visit.id
             const isGeneral = visit.visitType === 'general'
             const isApproved = isGeneral
@@ -171,37 +171,42 @@ export default function GuardLiveVisitsStep({
                   ? 'gold'
                   : null
             const shieldTitle =
-              shieldVariant === 'green' ? 'Verified' : 'Resident approved'
+              shieldVariant === 'green' ? t('badge.complete') : t('badge.residentVerified')
             const residents = residentsByVisit[visit.id]
 
             return (
               <article
                 key={visit.id}
-                className="rounded-[14px] border-2 border-[#93C5FD] bg-white p-2.5 flex flex-col gap-2"
+                className="rounded-2xl border border-[#CFE0F0] bg-white p-3 shadow-xs flex flex-col gap-2.5"
               >
                 <div className="flex items-start gap-2.5">
                   <VisitorPhoto
                     path={visit.visitorPhotoPath}
                     alt={visit.visitorName}
-                    className="w-11 h-11 rounded-[10px] object-cover border border-[#93C5FD] bg-[#DCEEFF] shrink-0"
+                    className="w-11 h-11 rounded-xl object-cover border border-[#CFE0F0] bg-[#EBF3FA] shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <p className="font-bold text-[14px] leading-tight text-[#0B1F3A] truncate">
+                    <p className="font-bold text-sm leading-tight text-[#0B1F3A] truncate">
                       {visit.visitorName}
                     </p>
-                    <p className="text-xs text-[#0B1F3A]/80 truncate mt-0.5">
+                    <p className="text-xs text-[#475E7B] truncate mt-0.5">
                       {visit.purpose}
-                      {isGeneral ? ' · General' : ''}
+                      {isGeneral ? ` · ${t('gh.generalVisit')}` : ''}
                     </p>
-                    <p className="text-[11px] text-[#0B1F3A]/60 mt-0.5">
-                      {formatShortDateTime(visit.createdAt)}
+                    <p className="text-[11px] text-[#475E7B]/85 mt-0.5 tabular-nums">
+                      {formatShortDateTime(visit.createdAt, lang)}
                       {visit.gateStatus === 'in' && (
-                        <span className="ml-1.5 font-bold text-[#15803d]">
-                          · {visit.visitorOtpVerified ? 'Inside, Verified' : 'Inside, Unverified'}
+                        <span className="ml-1.5 font-semibold text-[#065F46]">
+                          ·{' '}
+                          {visit.visitorOtpVerified
+                            ? t('gl.insideVerified')
+                            : t('gl.insideUnverified')}
                         </span>
                       )}
                       {visit.gateStatus === 'out' && (
-                        <span className="ml-1.5 font-semibold text-[#0B1F3A]/70">· Out</span>
+                        <span className="ml-1.5 font-medium text-[#475E7B]">
+                          · {t('status.out')}
+                        </span>
                       )}
                     </p>
                   </div>
@@ -209,54 +214,50 @@ export default function GuardLiveVisitsStep({
                   {shieldVariant ? (
                     <GuardShieldIcon
                       variant={shieldVariant}
-                      className="w-6 h-7 shrink-0"
+                      className="w-5 h-6 shrink-0"
                       title={shieldTitle}
                     />
                   ) : (
-                    <span className="shrink-0 rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2 py-0.5 text-[10px] font-bold text-[#0B1F3A] capitalize">
-                      {visit.gateStatus}
+                    <span className="shrink-0 rounded-full bg-[#EBF3FA] border border-[#CFE0F0] px-2 py-0.5 text-[10px] font-semibold text-[#0B1F3A]">
+                      {t(`status.${visit.gateStatus}`)}
                     </span>
                   )}
                 </div>
 
-                {/* Compact per-flat status chips */}
                 {!isGeneral && (visit.houses || []).length > 0 && (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {visit.houses.map((h) => (
                       <span
                         key={h.houseId}
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${getHouseChipClass(h.status)}`}
+                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getHouseChipClass(h.status)}`}
                       >
-                        {h.block}-{h.flat}: {getHouseStatusText(h.status)}
+                        {h.block}-{h.flat}: {getHouseStatusText(h.status, t)}
                       </span>
                     ))}
                   </div>
                 )}
 
-                {/* Decision summary & compact gate actions */}
-                <div className="flex items-center justify-between gap-2 text-[11px] pt-1 border-t border-[#DCEEFF]">
-                  <span className="text-[#0B1F3A]/75 font-medium truncate">
-                    {decision.note}
-                  </span>
+                <div className="flex items-center justify-between gap-2 text-[11px] pt-2 border-t border-[#EBF3FA]">
+                  <span className="text-[#475E7B] font-medium truncate">{decision.note}</span>
                   {userIsOnShift && visit.gateStatus === 'waiting' && (
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isGeneral && !residents && (
                         <button
                           type="button"
                           onClick={() => onLoadResidents(visit.id)}
-                          className="inline-flex items-center gap-1 rounded-[8px] border border-[#93C5FD] bg-[#DCEEFF] px-2 py-1 font-bold text-[#0B1F3A]"
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#CFE0F0] bg-[#EBF3FA] px-2.5 py-1 font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA]"
                         >
                           <PhoneGlyph className="w-3 h-3" />
-                          <span>Call</span>
+                          <span>{t('gl.call')}</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => onMarkIn(visit)}
                         disabled={busy || !decision.canMarkIn}
-                        className="rounded-[8px] bg-[#38BDF8] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
+                        className="rounded-lg bg-[#0B1F3A] px-2.5 py-1 font-semibold text-white hover:bg-[#153055] disabled:opacity-40"
                       >
-                        {busy ? '…' : 'Mark In'}
+                        {busy ? '…' : t('gl.markIn')}
                       </button>
                     </div>
                   )}
@@ -265,24 +266,23 @@ export default function GuardLiveVisitsStep({
                       type="button"
                       onClick={() => onMarkOut(visit)}
                       disabled={busy}
-                      className="shrink-0 rounded-[8px] border border-[#0B1F3A] bg-[#DCEEFF] px-2.5 py-1 font-bold text-[#0B1F3A] disabled:opacity-40"
+                      className="shrink-0 rounded-lg border border-[#CFE0F0] bg-[#EBF3FA] px-2.5 py-1 font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] disabled:opacity-40"
                     >
-                      {busy ? '…' : 'Mark Out'}
+                      {busy ? '…' : t('gl.markOut')}
                     </button>
                   )}
                 </div>
 
-                {/* Expandable resident phone links */}
                 {Array.isArray(residents) && residents.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#DCEEFF]">
+                  <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#EBF3FA]">
                     {residents.map((r) =>
                       r.phone ? (
                         <a
                           key={`${r.houseId}-${r.userId}`}
                           href={`tel:${r.phone}`}
-                          className="inline-flex items-center gap-1 rounded-[8px] bg-[#DCEEFF] border border-[#93C5FD] px-2 py-1 text-[11px] font-bold text-[#0B1F3A]"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#EBF3FA] border border-[#CFE0F0] px-2.5 py-1 text-[11px] font-semibold text-[#0B1F3A]"
                         >
-                          <PhoneGlyph className="w-3 h-3 text-[#0284C7]" />
+                          <PhoneGlyph className="w-3 h-3 text-[#0C6BA3]" />
                           <span>
                             {r.block}-{r.flat} {r.name}
                           </span>
@@ -290,9 +290,9 @@ export default function GuardLiveVisitsStep({
                       ) : (
                         <span
                           key={`${r.houseId}-${r.userId}`}
-                          className="rounded-[8px] bg-[#DCEEFF]/50 px-2 py-1 text-[11px] text-[#0B1F3A]/70"
+                          className="rounded-lg bg-[#F8FBFE] px-2.5 py-1 text-[11px] text-[#475E7B]"
                         >
-                          {r.block}-{r.flat} {r.name} (No phone)
+                          {r.block}-{r.flat} {r.name} ({t('gh.noPhone')})
                         </span>
                       ),
                     )}
@@ -304,13 +304,12 @@ export default function GuardLiveVisitsStep({
         )}
       </div>
 
-      {/* Pinned bottom button */}
       <button
         type="button"
         onClick={onNewVisitor}
-        className="shrink-0 w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold hover:brightness-95 active:scale-[0.99] transition"
+        className="shrink-0 min-h-11 w-full rounded-xl bg-[#0B1F3A] text-white py-2.5 px-4 text-sm font-semibold hover:bg-[#153055] active:scale-[0.99] transition focus-ring"
       >
-        New Visitor
+        {t('gh.newVisitor')}
       </button>
     </main>
   )

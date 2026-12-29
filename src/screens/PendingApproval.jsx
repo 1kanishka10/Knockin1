@@ -1,13 +1,19 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { RefreshIcon } from '../components/AppIcons.jsx'
+import LanguageToggle from '../components/LanguageToggle.jsx'
 import SignOutButton from '../components/SignOutButton.jsx'
 import { useAuth } from '../context/authHelpers.js'
 import { useLanguage } from '../context/languageHelpers.js'
+import { cancelMyJoinRequest } from '../services/index.js'
 
 export default function PendingApproval() {
+  const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
   const { t, trErr } = useLanguage()
   const [refreshing, setRefreshing] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [error, setError] = useState(null)
 
   const isRejected = user?.membershipStatus === 'rejected'
@@ -18,101 +24,141 @@ export default function PendingApproval() {
     try {
       await refreshUser()
     } catch (err) {
-      setError(err?.message || 'Could not refresh status.')
+      setError({ raw: err?.message, fallback: 'pa.errRefresh' })
     } finally {
       setRefreshing(false)
     }
   }
 
+  async function handleCancelRequest() {
+    setCancelling(true)
+    setError(null)
+    try {
+      await cancelMyJoinRequest()
+      await refreshUser()
+      navigate('/create-or-join', { replace: true })
+    } catch (err) {
+      setError({ raw: err?.message, fallback: 'pa.errCancel' })
+      setConfirmCancel(false)
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   return (
-    <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col sm:items-center sm:justify-center sm:px-6 sm:py-10">
-      <div className="w-full flex-1 flex flex-col sm:flex-none sm:max-w-md sm:rounded-[2rem] sm:overflow-hidden sm:bg-white sm:shadow-2xl sm:shadow-[#0B1F3A]/15 sm:border sm:border-[#BAE6FD]">
-        <header className="relative overflow-hidden bg-[#0B1F3A] px-6 pt-12 pb-16 sm:pt-10 sm:pb-10 text-center rounded-b-[2.5rem] sm:rounded-b-none">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[#38BDF8]/20 blur-2xl"
+    <main className="h-dvh w-full bg-[#F3F7FB] flex flex-col overflow-y-auto app-scroll">
+      <header className="relative shrink-0 overflow-hidden bg-[#0B1F3A] px-5 pt-4 pb-12 rounded-b-[2rem]">
+        <div className="relative flex justify-end mb-3">
+          <LanguageToggle variant="header" />
+        </div>
+        <div className="relative flex flex-col items-center gap-2 text-center">
+          <img
+            src="/knockin-logo-white.png"
+            alt={t('brand.name')}
+            className="h-24 w-auto object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.28)]"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-[#7DD3FC]/15 blur-2xl"
-          />
+          <h1 className="text-xl font-bold tracking-tight text-white">
+            {isRejected ? t('pa.titleRejected') : t('pa.titlePending')}
+          </h1>
+        </div>
+      </header>
 
-          <div className="relative flex flex-col items-center gap-4">
-            <div className="inline-flex items-center justify-center rounded-3xl bg-white px-6 py-4 shadow-lg ring-4 ring-[#7DD3FC]/40">
-              <img
-                src="/knockin-logo.png"
-                alt="Knockin"
-                className="h-16 sm:h-20 w-auto max-w-[240px] object-contain"
-              />
-            </div>
-            <h1 className="text-lg sm:text-xl font-semibold text-[#BAE6FD]">
-              {isRejected ? t('pa.titleRejected') : t('pa.titlePending')}
-            </h1>
+      <section className="relative -mt-6 mx-4 mb-6 rounded-2xl bg-white border border-[#CFE0F0] p-5 shadow-sm flex flex-col gap-4">
+        <p
+          className={
+            isRejected
+              ? 'rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-sm font-medium text-[#991B1B] leading-relaxed'
+              : 'rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] px-4 py-3 text-sm font-medium text-[#0B1F3A] leading-relaxed'
+          }
+        >
+          {isRejected ? t('pa.rejectedMsg') : t('pa.pendingMsg')}
+        </p>
+
+        {(user?.role || user?.membershipNote) && (
+          <div className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-3.5 py-3 flex flex-col gap-1.5 text-xs text-[#0B1F3A]">
+            {user?.role && (
+              <p>
+                <span className="font-medium text-[#475E7B]">{t('pa.requestedRole')} </span>
+                <span className="font-semibold">{t(`role.${user.role}`)}</span>
+              </p>
+            )}
+            {user?.membershipNote && (
+              <p>
+                <span className="font-medium text-[#475E7B]">{t('pa.noteFromSecretary')} </span>
+                <span className="font-semibold">{user.membershipNote}</span>
+              </p>
+            )}
           </div>
-        </header>
+        )}
 
-        <section className="relative -mt-8 mx-4 mb-8 flex-1 sm:flex-none sm:mx-0 sm:mt-0 sm:mb-0 rounded-[2rem] sm:rounded-none bg-white px-6 py-8 shadow-xl shadow-[#0B1F3A]/10 sm:shadow-none border border-[#BAE6FD] sm:border-0 flex flex-col gap-5">
-          {isRejected ? (
-            <p className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-4 text-lg font-bold text-[#0B1F3A]">
-              {t('pa.rejectedMsg')}
-            </p>
-          ) : (
-            <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-4 text-lg font-bold text-[#0B1F3A]">
-              {t('pa.pendingMsg')}
-            </p>
-          )}
-
-          {(user?.role || user?.membershipNote) && (
-            <div className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3.5 flex flex-col gap-2 text-base sm:text-lg text-[#0B1F3A]">
-              {user?.role && (
-                <p>
-                  <span className="font-semibold text-[#334E6F]">{t('pa.requestedRole')} </span>
-                  <strong>{t(`role.${user.role}`)}</strong>
-                </p>
-              )}
-              {user?.membershipNote && (
-                <p>
-                  <span className="font-semibold text-[#334E6F]">{t('pa.noteFromSecretary')} </span>
-                  <strong>{user.membershipNote}</strong>
-                </p>
-              )}
-            </div>
-          )}
-
-          {isRejected && (
-            <nav>
-              <Link
-                to="/join-society"
-                className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition text-center"
-              >
-                {t('pa.applyAgain')}
-              </Link>
-            </nav>
-          )}
-
+        <div className="flex items-center justify-center gap-3">
           <button
             type="button"
             onClick={handleRefresh}
-            disabled={refreshing}
-            className="min-h-16 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-4 text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={refreshing || cancelling}
+            aria-label={t('pa.refreshStatus')}
+            title={t('pa.refreshStatus')}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#EBF3FA] border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#DCEBFA] active:scale-[0.97] transition focus-ring disabled:opacity-50"
           >
-            {refreshing ? t('pa.checkingStatus') : t('pa.refreshStatus')}
+            <RefreshIcon className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
+        </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800"
-            >
-              {trErr(error, 'pa.errRefresh')}
+        {isRejected ? (
+          <Link
+            to="/join-society"
+            className="flex min-h-12 w-full items-center justify-center rounded-xl bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white hover:bg-[#153055] active:scale-[0.99] transition focus-ring"
+          >
+            {t('pa.applyAgain')}
+          </Link>
+        ) : confirmCancel ? (
+          <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-3 flex flex-col gap-2.5">
+            <p className="text-xs font-medium text-[#991B1B] text-center">
+              {t('pa.cancelConfirm')}
             </p>
-          )}
-
-          <div className="pt-1">
-            <SignOutButton />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmCancel(false)}
+                disabled={cancelling}
+                className="min-h-9 rounded-lg bg-white border border-[#CFE0F0] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancelRequest}
+                disabled={cancelling}
+                className="min-h-9 rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {cancelling ? t('pa.cancelling') : t('pa.cancelRequest')}
+              </button>
+            </div>
           </div>
-        </section>
-      </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmCancel(true)}
+            disabled={refreshing}
+            className="min-h-10 w-full rounded-xl bg-white border border-[#CFE0F0] px-4 py-2 text-xs font-semibold text-[#475E7B] hover:bg-[#FEF2F2] hover:border-[#FECACA] hover:text-[#991B1B] transition focus-ring"
+          >
+            {t('pa.cancelRequest')}
+          </button>
+        )}
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2.5 text-xs font-medium text-[#991B1B]"
+          >
+            {trErr(error.raw, error.fallback)}
+          </p>
+        )}
+
+        <div className="pt-2 border-t border-[#EBF3FA]">
+          <SignOutButton />
+        </div>
+      </section>
     </main>
   )
 }

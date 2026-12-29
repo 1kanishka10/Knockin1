@@ -4,6 +4,9 @@ export {
   getSignedPhotoUrl,
   createSociety,
   joinSociety,
+  cancelMyJoinRequest,
+  regenerateSocietyCode,
+  removeSocietyMember,
   listJoinRequests,
   respondToJoin,
   listApprovedMembers,
@@ -29,6 +32,8 @@ export {
   listVerifiedResidents,
   uploadVisitorPhoto,
   saveVisitor,
+  sendVisitorOtp,
+  verifyVisitorOtp,
   markVisitorOtpVerified,
   removeVisitor,
 } from './visitors.js'

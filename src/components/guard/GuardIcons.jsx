@@ -15,22 +15,22 @@ export function MenuPanelIcon({ className = 'w-[22px] h-[20px]' }) {
   )
 }
 
-export function MicGlyph({ className = 'w-12 h-[60px]' }) {
+export function MicGlyph({ className = 'w-11 h-14' }) {
   return (
     <svg className={className} viewBox="0 0 24 30" aria-hidden="true">
-      <rect x="7" y="1" width="10" height="18" rx="5" fill="#93C5FD" />
+      <rect x="7" y="1" width="10" height="18" rx="5" fill="#DCEBFA" />
       <path
         d="M3 13a9 9 0 0 0 18 0M12 22v6M7 28h10"
         fill="none"
-        stroke="#38BDF8"
-        strokeWidth="2.5"
+        stroke="#7BBCE4"
+        strokeWidth="2.4"
         strokeLinecap="round"
       />
     </svg>
   )
 }
 
-export function StopGlyph({ className = 'w-11 h-11' }) {
+export function StopGlyph({ className = 'w-10 h-10' }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
       <rect x="5" y="5" width="14" height="14" rx="3" />
@@ -38,10 +38,10 @@ export function StopGlyph({ className = 'w-11 h-11' }) {
   )
 }
 
-export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink-0', title }) {
+export function GuardShieldIcon({ variant = 'green', className = 'w-6 h-7 shrink-0', title }) {
   const isGreen = variant === 'green'
-  const fill = isGreen ? '#16a34a' : '#FFD700'
-  const figure = isGreen ? '#effff4' : '#0B1F3A'
+  const fill = isGreen ? '#15803D' : '#B45309'
+  const figure = '#FFFFFF'
   const label = title || (isGreen ? 'Verified' : 'Resident approved')
 
   return (
@@ -85,7 +85,7 @@ export function PhoneGlyph({ className = 'w-3.5 h-3.5 shrink-0' }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.3"
+      strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -111,7 +111,7 @@ export function CameraGlyph({ className = 'w-5 h-5 shrink-0' }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.2"
+      strokeWidth="2.1"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
