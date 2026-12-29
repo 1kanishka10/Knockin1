@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
+import GuardOtpStep from '../../components/guard/GuardOtpStep.jsx'
+import GuardProfileStep from '../../components/guard/GuardProfileStep.jsx'
 import GuardShell from '../../components/guard/GuardShell.jsx'
 import {
   GuardShieldIcon,
@@ -15,7 +17,6 @@ import {
   formatShortDateTime,
   getMissingVisitorFields,
   matchVisitorByPhone,
-  OCCUPATION_OPTIONS,
 } from '../../components/guard/guardHelpers.js'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -1243,279 +1244,64 @@ export default function GuardHome() {
         />
       )}
 
-      {/* VIEW: FULL VISITOR PROFILE (Step 4 upgrades this into dedicated GuardProfileStep) */}
+      {/* VIEW: FULL VISITOR PROFILE (Step 3 of 4) */}
       {view === 'profile' && (
-        <form onSubmit={handleProceedToOtp} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-              {photoPreviewUrl ? (
-                <img
-                  src={photoPreviewUrl}
-                  alt="Visitor"
-                  className="w-14 h-14 rounded-[12px] object-cover border-2 border-[#93C5FD] shrink-0"
-                />
-              ) : uploadedPhotoPath ? (
-                <VisitorPhoto
-                  path={uploadedPhotoPath}
-                  alt={name || 'Visitor'}
-                  className="w-14 h-14 rounded-[12px] object-cover border-2 border-[#93C5FD] shrink-0"
-                />
-              ) : null}
-              <div className="flex-1 min-w-0">
-                <h2 className="text-lg font-bold text-[#0B1F3A]">Visitor Profile</h2>
-                <button
-                  type="button"
-                  onClick={() => setView('camera')}
-                  className="text-xs font-semibold text-[#0284C7] underline"
-                >
-                  Retake Photo
-                </button>
-              </div>
-            </div>
-
-            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-              Visitor Name
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value)
-                  setNameHi(null)
-                }}
-                placeholder="Full Name"
-                className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-              Phone Number
-              <input
-                type="tel"
-                inputMode="numeric"
-                maxLength={10}
-                value={phone}
-                onChange={(e) => setPhone(sanitizePhoneDigits(e.target.value))}
-                placeholder="10-Digit Mobile Number"
-                className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium tabular-nums text-[#0B1F3A]"
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
-              Occupation / Purpose
-              <div className="flex gap-2">
-                <select
-                  value={OCCUPATION_OPTIONS.includes(occupation) ? occupation : 'Other'}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    setOccupation(val === 'Other' ? '' : val)
-                    setOccupationHi(null)
-                  }}
-                  className="w-[44%] rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A]"
-                >
-                  {OCCUPATION_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={occupation}
-                  onChange={(e) => {
-                    setOccupation(e.target.value)
-                    setOccupationHi(null)
-                  }}
-                  placeholder="Purpose"
-                  className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A]"
-                />
-              </div>
-            </label>
-
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setVisitType('houses')}
-                className={`flex-1 rounded-[12px] border-2 py-2 px-3 text-sm font-semibold ${
-                  visitType !== 'general'
-                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
-                    : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
-                }`}
-              >
-                Specific Flat(s)
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisitType('general')}
-                className={`flex-1 rounded-[12px] border-2 py-2 px-3 text-sm font-semibold ${
-                  visitType === 'general'
-                    ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
-                    : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
-                }`}
-              >
-                General
-              </button>
-            </div>
-
-            {visitType !== 'general' && (
-              <div className="flex flex-col gap-2">
-                {houses.map((h, idx) => (
-                  <div key={idx} className="flex gap-2">
-                    <input
-                      type="text"
-                      placeholder="Block (e.g. B)"
-                      value={h.block}
-                      onChange={(e) => handleHouseChange(idx, 'block', e.target.value)}
-                      className="w-1/3 rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Flat (e.g. 204)"
-                      value={h.flat}
-                      onChange={(e) => handleHouseChange(idx, 'flat', e.target.value)}
-                      className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium"
-                    />
-                    {houses.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setHouses((prev) => prev.filter((_, i) => i !== idx))}
-                        className="rounded-[12px] border-2 border-[#93C5FD] px-2.5 text-sm font-bold"
-                      >
-                        ✕
-                      </button>
-                    )}
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setHouses((prev) => [...prev, { block: '', flat: '' }])}
-                  className="self-start text-xs font-bold text-[#0284C7] underline"
-                >
-                  + Add Another Flat
-                </button>
-              </div>
-            )}
-
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleReadAloud}
-                className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-[#DCEEFF] py-2 px-3 text-xs font-bold text-[#0B1F3A]"
-              >
-                {speaking ? 'Speaking…' : 'Review & Read Aloud'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  resetEntry()
-                  setView('home')
-                }}
-                className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white py-2 px-3 text-xs font-bold text-[#0B1F3A]"
-              >
-                Clear & Re-enter
-              </button>
-            </div>
-
-            {formError && (
-              <p role="alert" className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]">
-                {formError}
-              </p>
-            )}
-          </div>
-
-          {/* Pinned bottom CTA so keyboard never hides it */}
-          <div className="shrink-0 p-3 border-t border-[#DCEEFF] bg-white flex gap-2">
-            <button
-              type="button"
-              onClick={() => setView('camera')}
-              className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-3.5 text-sm font-semibold"
-            >
-              Back
-            </button>
-            <button
-              type="submit"
-              className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold"
-            >
-              Continue to OTP
-            </button>
-          </div>
-        </form>
+        <GuardProfileStep
+          name={name}
+          phone={phone}
+          occupation={occupation}
+          visitType={visitType}
+          houses={houses}
+          photoPreviewUrl={photoPreviewUrl}
+          uploadedPhotoPath={uploadedPhotoPath}
+          speaking={speaking}
+          formError={formError}
+          onNameChange={(val) => {
+            setName(val)
+            setNameHi(null)
+          }}
+          onPhoneChange={setPhone}
+          onOccupationSelect={(val) => {
+            setOccupation(val === 'Other' ? '' : val)
+            setOccupationHi(null)
+          }}
+          onOccupationChange={(val) => {
+            setOccupation(val)
+            setOccupationHi(null)
+          }}
+          onVisitTypeChange={setVisitType}
+          onHouseChange={handleHouseChange}
+          onAddHouse={() => setHouses((prev) => [...prev, { block: '', flat: '' }])}
+          onRemoveHouse={(idx) => setHouses((prev) => prev.filter((_, i) => i !== idx))}
+          onRetakePhoto={() => setView('camera')}
+          onReadAloud={handleReadAloud}
+          onClearAndReenter={() => {
+            resetEntry()
+            setView('home')
+          }}
+          onBack={() => setView('camera')}
+          onSubmit={handleProceedToOtp}
+        />
       )}
 
-      {/* VIEW: OTP (Step 4 upgrades this into dedicated GuardOtpStep) */}
+      {/* VIEW: OTP VERIFICATION & SEND FOR APPROVAL (Step 4 of 4) */}
       {view === 'otp' && (
-        <form onSubmit={handleVerifyOtpSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col items-center gap-3">
-            <button
-              type="button"
-              onClick={handleStartOtpSpeech}
-              disabled={saving}
-              aria-label="Speak OTP"
-              className={`w-[148px] h-[148px] rounded-full flex flex-col items-center justify-center gap-1.5 text-xs font-semibold text-white border-[8px] border-white transition active:scale-95 ${
-                otpListening
-                  ? 'bg-[#0284C7] shadow-[0_0_0_4px_#38BDF8]'
-                  : 'bg-[#0B1F3A] shadow-[0_0_0_2px_#93C5FD,0_8px_18px_rgba(11,31,58,0.3)]'
-              }`}
-            >
-              {otpListening ? <StopGlyph className="w-9 h-9" /> : <MicGlyph className="w-10 h-12" />}
-              <span>{otpListening ? 'Listening…' : 'Speak OTP'}</span>
-            </button>
-
-            <h2 className="text-lg font-bold text-[#0B1F3A]">Please Tell the OTP</h2>
-            <p className="text-xs text-[#0B1F3A]/70 text-center">
-              Demo OTP: <strong className="tabular-nums">{SIMULATED_OTP}</strong>
-              {isGeneral ? ' · Required for General visits' : ''}
-            </p>
-            {otpTranscript && (
-              <p className="text-xs font-medium text-[#0B1F3A] bg-[#DCEEFF] rounded-lg px-2.5 py-1">
-                Heard: {otpTranscript}
-              </p>
-            )}
-
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              value={otpInput}
-              onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              placeholder="Enter 6-Digit OTP"
-              className="w-full max-w-[240px] rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2.5 text-center text-2xl font-bold tracking-[0.28em] tabular-nums text-[#0B1F3A]"
-            />
-
-            {otpError && (
-              <p role="alert" className="w-full rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828] text-center">
-                {otpError}
-              </p>
-            )}
-          </div>
-
-          <div className="shrink-0 p-3 border-t border-[#DCEEFF] bg-white flex flex-col gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-[15px] font-bold disabled:opacity-50"
-            >
-              {saving ? 'Sending…' : 'Verify & Send for Approval'}
-            </button>
-            {!isGeneral && (
-              <button
-                type="button"
-                onClick={() => persistVisit({ verifyOtp: false })}
-                disabled={saving}
-                className="w-full rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 px-3 text-sm font-semibold disabled:opacity-50"
-              >
-                Send Without OTP (Unverified)
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setView('profile')}
-              disabled={saving}
-              className="text-xs font-semibold text-[#0B1F3A]/75 py-1 underline"
-            >
-              Back to Profile
-            </button>
-          </div>
-        </form>
+        <GuardOtpStep
+          phone={sanitizePhoneDigits(phone)}
+          visitorName={name.trim()}
+          simulatedOtp={SIMULATED_OTP}
+          isGeneral={isGeneral}
+          otpInput={otpInput}
+          otpTranscript={otpTranscript}
+          otpListening={otpListening}
+          otpError={otpError}
+          saving={saving}
+          onOtpChange={setOtpInput}
+          onSpeakOtp={handleStartOtpSpeech}
+          onSubmit={handleVerifyOtpSubmit}
+          onSendUnverified={() => persistVisit({ verifyOtp: false })}
+          onBack={() => setView('profile')}
+        />
       )}
 
       {/* VIEW: LIVE GATE VISITS (Step 5 refines compact cards & shields) */}
