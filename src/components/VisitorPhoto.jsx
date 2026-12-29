@@ -35,7 +35,7 @@ export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 
   const isCurrent = state.path === path
   if (!isCurrent) {
     return (
-      <div className={`${className} flex items-center justify-center text-xs bg-[#E0F2FE] text-[#1E4E8C]`} aria-label={alt}>
+      <div className={`${className} flex items-center justify-center bg-[#E0F2FE] text-xs font-semibold text-[#0B1F3A]`} aria-label={alt}>
         {t('common.loading')}
       </div>
     )

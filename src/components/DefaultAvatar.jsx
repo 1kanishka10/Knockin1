@@ -1,26 +1,23 @@
 export default function DefaultAvatar({
   alt = 'Visitor photo',
   className = 'w-16 h-16 rounded-2xl',
+  ...props
 }) {
   return (
     <div
       role="img"
       aria-label={alt}
-      className={`${className} overflow-hidden flex items-center justify-center bg-[#E0F2FE] shrink-0`}
+      className={`${className} overflow-hidden flex items-center justify-center bg-[#E0F2FE] border-[#BAE6FD] shrink-0`}
+      {...props}
     >
       <svg
-        viewBox="0 0 100 100"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="w-full h-full"
         aria-hidden="true"
+        viewBox="0 0 64 64"
+        fill="none"
+        className="h-3/5 w-3/5 text-[#0284C7]"
       >
-        <rect width="100" height="100" fill="#E0F2FE" />
-        <circle cx="50" cy="36" r="18" fill="#1E4E8C" />
-        <path
-          d="M16 92c0-18.778 15.222-34 34-34s34 15.222 34 34v8H16v-8Z"
-          fill="#1E4E8C"
-        />
+        <circle cx="32" cy="22" r="11" fill="currentColor" />
+        <path d="M12 54c0-11 9-18 20-18s20 7 20 18v2H12v-2Z" fill="currentColor" />
       </svg>
     </div>
   )

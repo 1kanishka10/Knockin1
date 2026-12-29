@@ -183,14 +183,17 @@ function WaitingVisitCallResidents({ visitId }) {
                 >
                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
                 </svg>
-                <span>
-                  {t('gh.callBtn', {
-                    name: resident.name,
-                    block: resident.block,
-                    flat: resident.flat,
-                    phone: resident.phone,
-                  })}
-                </span>
+                <div className="flex flex-col min-w-0 leading-snug">
+                  <span className="text-base sm:text-lg font-extrabold text-[#0B1F3A] break-words">
+                    {resident.name}
+                  </span>
+                  <span className="text-sm sm:text-base font-semibold text-[#0284C7]">
+                    {resident.block}-{resident.flat}
+                  </span>
+                  <span className="text-sm sm:text-base font-bold text-[#334E6F] tabular-nums">
+                    {resident.phone}
+                  </span>
+                </div>
               </a>
             ) : (
               <span className="block rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base font-medium text-[#334E6F]">
@@ -1225,17 +1228,23 @@ export default function GuardHome() {
                 <span className="font-semibold">
                   {house.block}-{house.flat}:{' '}
                 </span>
-                <strong
-                  className={
-                    house.status === 'unexpected'
-                      ? 'font-extrabold underline decoration-2 text-[#0B1F3A]'
-                      : house.status === 'approved'
-                        ? 'font-extrabold text-[#0284C7]'
-                        : 'font-bold text-[#0B1F3A]'
-                  }
-                >
-                  {formatHouseStatusLabel(house.status, t)}
-                </strong>
+                {house.status === 'pending' || !house.status ? (
+                  <strong className="inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-sm font-extrabold text-white">
+                    {formatHouseStatusLabel(house.status, t)}
+                  </strong>
+                ) : (
+                  <strong
+                    className={
+                      house.status === 'unexpected'
+                        ? 'font-extrabold underline decoration-2 text-[#0B1F3A]'
+                        : house.status === 'approved'
+                          ? 'font-extrabold text-[#0284C7]'
+                          : 'font-bold text-[#0B1F3A]'
+                    }
+                  >
+                    {formatHouseStatusLabel(house.status, t)}
+                  </strong>
+                )}
                 {house.note ? ` — ${house.note}` : ''}
               </li>
             ))}
@@ -1513,7 +1522,7 @@ export default function GuardHome() {
                   {voiceError && (
                     <p
                       role="alert"
-                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                      className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
                     >
                       {trErr(voiceError, 'gh.errParse')}
                     </p>
@@ -1668,22 +1677,20 @@ export default function GuardHome() {
                     )}
                   </fieldset>
 
-                  <div className="[&_section]:rounded-2xl [&_section]:border-2 [&_section]:border-[#7DD3FC] [&_section]:bg-[#F0F7FF] [&_section]:p-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-3 [&_span]:text-lg [&_span]:font-bold [&_span]:text-[#0B1F3A] [&_video]:w-full [&_video]:max-w-sm [&_video]:rounded-2xl [&_video]:border-2 [&_video]:border-[#0B1F3A] [&_video]:mx-auto [&_img]:w-44 [&_img]:h-44 [&_img]:object-cover [&_img]:rounded-2xl [&_img]:border-2 [&_img]:border-[#0B1F3A] [&_img]:mx-auto [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-[#E0F2FE] [&_button]:border-2 [&_button]:border-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:bg-[#BAE6FD] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_p[role=alert]]:rounded-2xl [&_p[role=alert]]:bg-white [&_p[role=alert]]:border-2 [&_p[role=alert]]:border-[#0B1F3A] [&_p[role=alert]]:border-l-8 [&_p[role=alert]]:px-4 [&_p[role=alert]]:py-3 [&_p[role=alert]]:text-base [&_p[role=alert]]:font-bold [&_p[role=alert]]:text-[#0B1F3A]">
-                    <LiveCamera
-                      key={cameraResetKey}
-                      label={t('gh.visitorPhotoLabel')}
-                      facingMode="environment"
-                      alt={t('gh.visitorPhotoAlt')}
-                      disabled={saving}
-                      onCapture={handlePhotoCapture}
-                      previewUrl={photoPreviewUrl}
-                    />
-                  </div>
+                  <LiveCamera
+                    key={cameraResetKey}
+                    label={t('gh.visitorPhotoLabel')}
+                    facingMode="environment"
+                    alt={t('gh.visitorPhotoAlt')}
+                    disabled={saving}
+                    onCapture={handlePhotoCapture}
+                    previewUrl={photoPreviewUrl}
+                  />
 
                   {formError && (
                     <p
                       role="alert"
-                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                      className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
                     >
                       {trErr(formError)}
                     </p>
@@ -1812,7 +1819,7 @@ export default function GuardHome() {
                 {formError && (
                   <p
                     role="alert"
-                    className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                    className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
                   >
                     {trErr(formError)}
                   </p>
@@ -1956,7 +1963,7 @@ export default function GuardHome() {
                   {otpError && (
                     <p
                       role="alert"
-                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                      className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
                     >
                       {trErr(otpError)}
                     </p>
@@ -2070,7 +2077,7 @@ export default function GuardHome() {
               {profileSearchError && (
                 <p
                   role="alert"
-                  className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+                  className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
                 >
                   {trErr(profileSearchError)}
                 </p>
@@ -2094,7 +2101,7 @@ export default function GuardHome() {
               {visitsError && (
                 <p
                   role="alert"
-                  className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+                  className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
                 >
                   {trErr(visitsError)}
                 </p>
@@ -2161,7 +2168,7 @@ export default function GuardHome() {
         {shiftsError && (
           <p
             role="alert"
-            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
           >
             {trErr(shiftsError)}
           </p>
@@ -2176,9 +2183,7 @@ export default function GuardHome() {
           >
             {refreshing ? t('common.refreshing') : t('gh.refreshShift')}
           </button>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </div>
       </div>
     </main>

@@ -376,7 +376,7 @@ export default function VisitorProfile() {
             {searchError && (
               <p
                 role="alert"
-                className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+                className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
               >
                 {trErr(searchError, 'vp.errSearch')}
               </p>
@@ -450,7 +450,7 @@ export default function VisitorProfile() {
             {profileError && (
               <p
                 role="alert"
-                className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
               >
                 {trErr(profileError, 'vp.errLoad')}
               </p>
@@ -489,9 +489,15 @@ export default function VisitorProfile() {
                       <strong>{t('common.phone')}:</strong>{' '}
                       {visitor.phone || t('common.notProvided')}
                     </p>
-                    <p>
+                    <p className="flex flex-wrap items-center gap-2">
                       <strong>{t('vp.otpLabel')}</strong>{' '}
-                      {visitor.otpVerified ? t('status.verified') : t('status.pending')}
+                      {visitor.otpVerified ? (
+                        <span>{t('status.verified')}</span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-sm font-extrabold text-white">
+                          {t('status.pending')}
+                        </span>
+                      )}
                     </p>
                     <p>
                       <strong>{t('vp.currentStatus')}</strong>{' '}
@@ -586,7 +592,7 @@ export default function VisitorProfile() {
                         {otpError && (
                           <p
                             role="alert"
-                            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base font-bold text-[#0B1F3A]"
+                            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
                           >
                             {trErr(otpError, 'vp.errOtp')}
                           </p>
@@ -640,14 +646,17 @@ export default function VisitorProfile() {
                               >
                                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
                               </svg>
-                              <span>
-                                {t('gh.callBtn', {
-                                  name: resident.name,
-                                  block: resident.block,
-                                  flat: resident.flat,
-                                  phone: resident.phone,
-                                })}
-                              </span>
+                              <div className="flex flex-col min-w-0 leading-snug">
+                                <span className="text-base sm:text-lg font-extrabold text-[#0B1F3A] break-words">
+                                  {resident.name}
+                                </span>
+                                <span className="text-sm sm:text-base font-semibold text-[#0284C7]">
+                                  {resident.block}-{resident.flat}
+                                </span>
+                                <span className="text-sm sm:text-base font-bold text-[#334E6F] tabular-nums">
+                                  {resident.phone}
+                                </span>
+                              </div>
                             </a>
                           ) : (
                             <span className="block rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3 text-base font-medium text-[#334E6F]">
@@ -721,9 +730,7 @@ export default function VisitorProfile() {
               {t('vp.backGuardHome')}
             </Link>
           </nav>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </div>
       </div>
     </main>

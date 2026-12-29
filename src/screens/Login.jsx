@@ -264,7 +264,7 @@ export default function Login() {
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-3 rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+              className="flex items-start gap-3 rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
             >
               <svg
                 aria-hidden="true"
@@ -274,7 +274,7 @@ export default function Login() {
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                className="mt-0.5 h-6 w-6 shrink-0 text-[#0B1F3A]"
+                className="mt-0.5 h-6 w-6 shrink-0 text-red-700"
               >
                 <path d="M12 3 2.5 20h19L12 3Z" />
                 <path d="M12 10v4" />

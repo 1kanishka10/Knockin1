@@ -58,7 +58,7 @@ export default function Splash() {
           <section className="relative -mt-8 mx-4 mb-8 flex-1 sm:flex-none sm:mx-0 sm:mt-0 sm:mb-0 rounded-[2rem] sm:rounded-none bg-white px-6 py-8 shadow-xl shadow-[#0B1F3A]/10 sm:shadow-none border border-[#BAE6FD] sm:border-0 flex flex-col gap-5">
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-4 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-4 text-base sm:text-lg font-bold text-red-800 shadow-sm"
             >
               {trErr(error)}
             </p>
