@@ -199,7 +199,7 @@ export default function GuardProfileStep({
               <button
                 type="button"
                 onClick={onAddHouse}
-                className="self-start text-xs font-bold text-[#0284C7] underline underline-offset-2"
+                className="self-start rounded-[8px] border border-[#FFD700] bg-[#FFD700] px-3 py-1.5 text-xs font-bold text-[#0B1F3A] shadow-sm hover:brightness-95 active:scale-[0.98] transition"
               >
                 + Add Another Flat
               </button>
