@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import GuardShell from '../../components/guard/GuardShell.jsx'
-import { formatShortDateTime } from '../../components/guard/guardHelpers.js'
-import { GuardShieldIcon, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
+import { formatShortDateTime, translateOccupation } from '../../components/guard/guardHelpers.js'
+import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import {
   createVisit,
   findVisitor,
@@ -22,16 +23,16 @@ const SIMULATED_OTP = '123456'
 
 function getShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function VisitorProfile() {
   const { visitorId } = useParams()
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
+  const { lang, t, trErr } = useLanguage()
 
   const isApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const isOnShift = Boolean(user?.isOnShift)
@@ -98,7 +99,7 @@ export default function VisitorProfile() {
       setVisitor(loaded)
       if (!loaded) {
         setResidents([])
-        setProfileError('Saved visitor profile not found.')
+        setProfileError(t('gui.errProfileNotFound'))
         return
       }
       if (isOnShift && loaded.verifiedHouses.length > 0) {
@@ -108,11 +109,11 @@ export default function VisitorProfile() {
         setResidents([])
       }
     } catch (err) {
-      setProfileError(err?.message || 'Could not load visitor profile.')
+      setProfileError(trErr(err?.message, 'gui.errLoadProfile'))
     } finally {
       setProfileLoading(false)
     }
-  }, [isApprovedGuard, isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
 
   useEffect(() => {
     if (!isApprovedGuard || visitorId || !societyId) return undefined
@@ -126,7 +127,7 @@ export default function VisitorProfile() {
           if (!cancelled) setResults(visitors || [])
         })
         .catch((err) => {
-          if (!cancelled) setSearchError(err?.message || 'Could not search visitor profiles.')
+          if (!cancelled) setSearchError(trErr(err?.message, 'gui.errSearchProfiles'))
         })
         .finally(() => {
           if (!cancelled) setSearchLoading(false)
@@ -137,7 +138,7 @@ export default function VisitorProfile() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [isApprovedGuard, visitorId, societyId, searchQuery])
+  }, [isApprovedGuard, visitorId, societyId, searchQuery, trErr])
 
   useEffect(() => {
     if (!isApprovedGuard || !visitorId) return undefined
@@ -153,7 +154,7 @@ export default function VisitorProfile() {
         setVisitor(loaded)
         if (!loaded) {
           setResidents([])
-          setProfileError('Saved visitor profile not found.')
+          setProfileError(t('gui.errProfileNotFound'))
           return
         }
         setProfileError(null)
@@ -165,7 +166,7 @@ export default function VisitorProfile() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setProfileError(err?.message || 'Could not load visitor profile.')
+        if (!cancelled) setProfileError(trErr(err?.message, 'gui.errLoadProfile'))
       })
       .finally(() => {
         if (!cancelled) setProfileLoading(false)
@@ -173,7 +174,7 @@ export default function VisitorProfile() {
     return () => {
       cancelled = true
     }
-  }, [isApprovedGuard, isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
 
   async function handleReturnIn() {
     if (!visitor || !societyId) return
@@ -185,7 +186,7 @@ export default function VisitorProfile() {
       const canGeneralReturn = !hasVerifiedHouses && visitor.isGeneralVisitor && visitor.otpVerified
 
       if (!hasVerifiedHouses && !canGeneralReturn) {
-        setProfileError('No approved flat yet. Create a new visit request from Home.')
+        setProfileError(t('gui.errNoApprovedFlat'))
         return
       }
 
@@ -207,12 +208,12 @@ export default function VisitorProfile() {
 
       if (hasVerifiedHouses) {
         sendVisitPush({ visitId: visit.id, event: 'return_in' }).catch(() => {})
-        setNotice('Marked IN. Residents notified.')
+        setNotice(t('gui.noticeMarkedInPush'))
       } else {
-        setNotice('Marked IN (general visit).')
+        setNotice(t('gui.noticeMarkedInGen'))
       }
     } catch (err) {
-      setProfileError(err?.message || 'Could not mark visitor IN.')
+      setProfileError(trErr(err?.message, 'gui.errMarkIn'))
       await loadProfile()
     } finally {
       setActionBusy(false)
@@ -230,12 +231,12 @@ export default function VisitorProfile() {
       await loadProfile()
       if (active.visitType === 'houses' && visitor.verifiedHouses.length > 0) {
         sendVisitPush({ visitId: active.id, event: 'return_out' }).catch(() => {})
-        setNotice('Marked OUT. Residents notified.')
+        setNotice(t('gui.noticeMarkedOutPush'))
       } else {
-        setNotice('Marked OUT.')
+        setNotice(t('gui.noticeMarkedOut'))
       }
     } catch (err) {
-      setProfileError(err?.message || 'Could not mark visitor OUT.')
+      setProfileError(trErr(err?.message, 'gui.errMarkOut'))
     } finally {
       setActionBusy(false)
     }
@@ -246,7 +247,7 @@ export default function VisitorProfile() {
     if (!visitor) return
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
-      setOtpError(`Incorrect OTP. Demo OTP is ${SIMULATED_OTP}.`)
+      setOtpError(t('gui.errIncorrectOtp'))
       return
     }
     setActionBusy(true)
@@ -257,9 +258,9 @@ export default function VisitorProfile() {
       setShowOtpForm(false)
       setOtpInput('')
       await loadProfile()
-      setNotice('OTP verified.')
+      setNotice(t('gui.otpVerified'))
     } catch (err) {
-      setOtpError(err?.message || 'Could not verify OTP.')
+      setOtpError(trErr(err?.message, 'gui.errVerifyOtp'))
     } finally {
       setActionBusy(false)
     }
@@ -273,7 +274,7 @@ export default function VisitorProfile() {
       await removeVisitor({ visitorId: visitor.id })
       navigate('/guard/visitor', { replace: true })
     } catch (err) {
-      setProfileError(err?.message || 'Could not remove visitor profile.')
+      setProfileError(trErr(err?.message, 'gui.errRemoveProfile'))
       setActionBusy(false)
     }
   }
@@ -295,10 +296,10 @@ export default function VisitorProfile() {
       {!visitorId ? (
         <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
           <div className="shrink-0 flex items-center justify-between gap-2">
-            <h2 className="text-[18px] font-bold text-[#0B1F3A]">Saved Visitors</h2>
+            <h2 className="text-[18px] font-bold text-[#0B1F3A]">{t('gui.tabSavedVisitors')}</h2>
             {!isOnShift && (
               <span className="rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2.5 py-0.5 text-[10px] font-bold text-[#0B1F3A]">
-                Read Only
+                {t('gui.readOnly')}
               </span>
             )}
           </div>
@@ -306,7 +307,7 @@ export default function VisitorProfile() {
           <div className="shrink-0 flex gap-2">
             <input
               type="search"
-              placeholder="Search by Phone or Name"
+              placeholder={t('gui.searchSavedPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/45 focus:border-[#0B1F3A] focus:outline-none"
@@ -317,7 +318,7 @@ export default function VisitorProfile() {
                 onClick={() => setSearchQuery('')}
                 className="shrink-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-semibold text-[#0B1F3A]"
               >
-                Clear
+                {t('common.clear')}
               </button>
             )}
           </div>
@@ -333,10 +334,10 @@ export default function VisitorProfile() {
 
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
             {searchLoading ? (
-              <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">Searching…</p>
+              <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">{t('gui.searching')}</p>
             ) : results.length === 0 ? (
               <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">
-                No matching saved visitors found.
+                {t('gui.noSavedMatch')}
               </p>
             ) : (
               results.map((item) => {
@@ -358,13 +359,16 @@ export default function VisitorProfile() {
                         <span className="font-bold text-sm text-[#0B1F3A] truncate">
                           {item.name}
                         </span>
-                        {itemShield && (
+                        {itemShield === 'green' || itemShield === 'gold' ? (
                           <GuardShieldIcon variant={itemShield} className="w-4 h-[18px] shrink-0" />
+                        ) : (
+                          <PendingStatusBadge />
                         )}
                       </div>
                       <p className="text-xs text-[#0B1F3A]/75 truncate">
-                        {item.occupation || item.purpose || 'Visitor'} ·{' '}
-                        <span className="tabular-nums">{item.phone || 'No Phone'}</span>
+                        {translateOccupation(item.occupation || item.purpose, t) ||
+                          t('gui.visitorFallback')}{' '}
+                        · <span className="tabular-nums">{item.phone || t('gui.noPhone')}</span>
                       </p>
                     </div>
                     <span
@@ -374,7 +378,7 @@ export default function VisitorProfile() {
                           : 'bg-[#DCEEFF] text-[#0B1F3A]'
                       }`}
                     >
-                      {item.activeVisit ? 'Inside' : 'Outside'}
+                      {item.activeVisit ? t('status.inside') : t('status.outside')}
                     </span>
                   </button>
                 )
@@ -385,9 +389,9 @@ export default function VisitorProfile() {
           <button
             type="button"
             onClick={() => navigate('/guard', { state: { view: 'home' } })}
-            className="shrink-0 w-full rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold"
+            className="shrink-0 w-full rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2.5 px-4 text-sm font-bold hover:brightness-95 active:scale-[0.99] transition"
           >
-            Back to Home
+            {t('gui.backToHome')}
           </button>
         </main>
       ) : (
@@ -395,11 +399,13 @@ export default function VisitorProfile() {
           <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3">
             {!isOnShift && (
               <p className="rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-2 text-xs font-semibold text-[#0B1F3A]">
-                Off shift — view only.
+                {t('gui.offShiftViewOnly')}
               </p>
             )}
             {profileLoading && (
-              <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">Loading profile…</p>
+              <p className="text-sm text-[#0B1F3A]/70 py-8 text-center">
+                {t('gui.loadingProfile')}
+              </p>
             )}
             {profileError && (
               <p
@@ -428,22 +434,25 @@ export default function VisitorProfile() {
                       <h2 className="text-lg font-bold text-[#0B1F3A] truncate">
                         {visitor.name}
                       </h2>
-                      {shieldVariant && (
+                      {shieldVariant === 'green' || shieldVariant === 'gold' ? (
                         <GuardShieldIcon variant={shieldVariant} className="w-5 h-6 shrink-0" />
+                      ) : (
+                        <PendingStatusBadge />
                       )}
                     </div>
                     <p className="text-xs font-medium text-[#0B1F3A]/80">
-                      {visitor.occupation || visitor.purpose || 'Visitor'}
+                      {translateOccupation(visitor.occupation || visitor.purpose, t) ||
+                        t('gui.visitorFallback')}
                     </p>
                     <p className="text-xs font-semibold text-[#0B1F3A] tabular-nums mt-0.5">
-                      {visitor.phone || 'Phone not provided'}
+                      {visitor.phone || t('gui.phoneNotProvided')}
                     </p>
                   </div>
                 </div>
 
                 <div className="rounded-[14px] bg-[#DCEEFF] border border-[#93C5FD] p-3 text-xs flex flex-col gap-1.5 text-[#0B1F3A]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">OTP Status</span>
+                    <span className="font-bold">{t('gui.otpStatus')}</span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                         visitor.otpVerified
@@ -451,27 +460,30 @@ export default function VisitorProfile() {
                           : 'bg-[#c62828] text-white'
                       }`}
                     >
-                      {visitor.otpVerified ? 'Verified' : 'Pending'}
+                      {visitor.otpVerified ? t('status.verified') : t('status.pending')}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold">Current Status</span>
+                    <span className="font-bold">{t('gui.currentStatus')}</span>
                     <span className="font-semibold">
                       {isInside
-                        ? `Inside since ${formatShortDateTime(
-                            visitor.activeVisit.inAt || visitor.activeVisit.createdAt,
-                          )}`
-                        : 'Outside'}
+                        ? t('gui.insideSince', {
+                            time: formatShortDateTime(
+                              visitor.activeVisit.inAt || visitor.activeVisit.createdAt,
+                              lang,
+                            ),
+                          })
+                        : t('status.outside')}
                     </span>
                   </div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold shrink-0">Approved Flats</span>
+                    <span className="font-bold shrink-0">{t('gui.approvedFlats')}</span>
                     <span className="font-semibold text-right">
                       {visitor.verifiedHouses.length > 0
                         ? visitor.verifiedHouses.map((h) => `${h.block}-${h.flat}`).join(', ')
                         : visitor.isGeneralVisitor
-                          ? 'General Visit'
-                          : 'None yet'}
+                          ? t('gui.generalVisit')
+                          : t('gui.noneYet')}
                     </span>
                   </div>
                 </div>
@@ -489,12 +501,12 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="w-full rounded-[10px] border-2 border-[#93C5FD] bg-[#DCEEFF] py-2 text-xs font-bold text-[#0B1F3A] disabled:opacity-50"
                       >
-                        Verify OTP (Demo: {SIMULATED_OTP})
+                        {t('gui.verifyOtpBtn')}
                       </button>
                     ) : (
                       <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-2">
                         <p className="text-xs font-medium text-[#0B1F3A]/80">
-                          Demo OTP: <strong className="tabular-nums">{SIMULATED_OTP}</strong>
+                          {t('gui.enterVisitorOtp')}
                         </p>
                         <input
                           type="text"
@@ -504,7 +516,7 @@ export default function VisitorProfile() {
                           onChange={(e) =>
                             setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))
                           }
-                          placeholder="6-Digit OTP"
+                          placeholder={t('gui.otpPlaceholder')}
                           className="w-full rounded-[10px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-center text-lg font-bold tracking-[0.25em] tabular-nums text-[#0B1F3A]"
                         />
                         {otpError && (
@@ -518,7 +530,7 @@ export default function VisitorProfile() {
                             disabled={actionBusy}
                             className="flex-1 rounded-[10px] bg-[#38BDF8] py-2 text-xs font-bold text-[#0B1F3A] disabled:opacity-50"
                           >
-                            {actionBusy ? 'Verifying…' : 'Confirm OTP'}
+                            {actionBusy ? t('gui.verifying') : t('gui.confirmOtp')}
                           </button>
                           <button
                             type="button"
@@ -529,7 +541,7 @@ export default function VisitorProfile() {
                             }}
                             className="flex-1 rounded-[10px] border-2 border-[#93C5FD] bg-white py-2 text-xs font-semibold text-[#0B1F3A]"
                           >
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </form>
@@ -540,7 +552,7 @@ export default function VisitorProfile() {
                 {/* Verified residents call list */}
                 {residents.length > 0 && (
                   <div className="rounded-[14px] border-2 border-[#93C5FD] bg-white p-3 flex flex-col gap-2">
-                    <p className="text-xs font-bold text-[#0B1F3A]">Call Resident</p>
+                    <p className="text-xs font-bold text-[#0B1F3A]">{t('gui.callResident')}</p>
                     <div className="flex flex-col gap-1.5">
                       {residents.map((r) =>
                         r.phone ? (
@@ -562,7 +574,7 @@ export default function VisitorProfile() {
                             key={`${r.houseId}-${r.userId}`}
                             className="rounded-[10px] bg-[#DCEEFF]/50 px-3 py-2 text-xs text-[#0B1F3A]/75"
                           >
-                            {r.name} ({r.block}-{r.flat}) — No phone
+                            {r.name} ({r.block}-{r.flat}) — {t('gui.noPhone')}
                           </span>
                         ),
                       )}
@@ -580,12 +592,12 @@ export default function VisitorProfile() {
                         disabled={actionBusy}
                         className="w-full rounded-[12px] border-2 border-[#c62828]/50 bg-white py-2 text-xs font-bold text-[#c62828] disabled:opacity-50"
                       >
-                        Remove Saved Profile
+                        {t('gui.removeProfile')}
                       </button>
                     ) : (
                       <div className="rounded-[12px] bg-red-50 border border-red-400 p-2.5 flex flex-col gap-2">
                         <p className="text-xs font-semibold text-[#c62828]">
-                          Remove {visitor.name} from saved visitors?
+                          {t('gui.confirmRemovePrompt', { name: visitor.name })}
                         </p>
                         <div className="flex gap-2">
                           <button
@@ -594,14 +606,14 @@ export default function VisitorProfile() {
                             disabled={actionBusy}
                             className="flex-1 rounded-[10px] bg-[#c62828] py-1.5 text-xs font-bold text-white disabled:opacity-50"
                           >
-                            {actionBusy ? 'Removing…' : 'Confirm Remove'}
+                            {actionBusy ? t('gui.removing') : t('gui.confirmRemove')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmRemove(false)}
                             className="flex-1 rounded-[10px] border border-[#93C5FD] bg-white py-1.5 text-xs font-semibold text-[#0B1F3A]"
                           >
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -621,7 +633,7 @@ export default function VisitorProfile() {
                 disabled={actionBusy}
                 className="w-full rounded-[12px] border-2 border-[#0B1F3A] bg-[#DCEEFF] text-[#0B1F3A] py-2.5 text-[15px] font-bold disabled:opacity-50"
               >
-                {actionBusy ? 'Updating…' : 'Mark Out'}
+                {actionBusy ? t('gui.updating') : t('gui.markOut')}
               </button>
             )}
             {isOnShift && visitor && !isInside && (canReturnInHouses || canReturnInGeneral) && (
@@ -631,7 +643,7 @@ export default function VisitorProfile() {
                 disabled={actionBusy}
                 className="w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 text-[15px] font-bold disabled:opacity-50"
               >
-                {actionBusy ? 'Updating…' : 'Mark In'}
+                {actionBusy ? t('gui.updating') : t('gui.markIn')}
               </button>
             )}
             <div className="flex gap-2">
@@ -640,14 +652,14 @@ export default function VisitorProfile() {
                 onClick={() => navigate('/guard/visitor')}
                 className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 text-xs font-bold"
               >
-                All Saved Visitors
+                {t('gui.allSavedVisitors')}
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/guard', { state: { view: 'home' } })}
-                className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 text-xs font-bold"
+                className="flex-1 rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2 text-xs font-bold hover:brightness-95 active:scale-[0.99] transition"
               >
-                Home
+                {t('gui.backToHome')}
               </button>
             </div>
           </div>

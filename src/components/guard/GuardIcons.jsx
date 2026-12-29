@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/languageHelpers.js'
+
 export function MenuPanelIcon({ className = 'w-[22px] h-[20px]' }) {
   return (
     <svg
@@ -39,10 +41,19 @@ export function StopGlyph({ className = 'w-11 h-11' }) {
 }
 
 export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink-0', title }) {
+  const { t } = useLanguage()
   const isGreen = variant === 'green'
-  const fill = isGreen ? '#16a34a' : '#FFD700'
-  const figure = isGreen ? '#effff4' : '#0B1F3A'
-  const label = title || (isGreen ? 'Verified' : 'Resident approved')
+  const isRed = variant === 'red' || variant === 'pending' || variant === 'declined'
+  const fill = isGreen ? '#16a34a' : isRed ? '#dc2626' : '#FFD700'
+  const figure = isGreen ? '#effff4' : isRed ? '#fef2f2' : '#0B1F3A'
+  const defaultLabel = isGreen
+    ? t('gui.shieldVerified')
+    : variant === 'declined'
+      ? t('gui.shieldDeclined')
+      : isRed
+        ? t('gui.shieldPending')
+        : t('gui.shieldApproved')
+  const label = title || defaultLabel
 
   return (
     <svg className={className} viewBox="0 0 24 28" role="img" aria-label={label}>
@@ -53,6 +64,25 @@ export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink
         <path d="M7.5 7.5h9L15 5H9zM6 21c0-8 12-8 12 0z" />
       </g>
     </svg>
+  )
+}
+
+export function PendingStatusBadge({ declined = false, className = '' }) {
+  const { t } = useLanguage()
+  const label = declined ? t('gui.shieldDeclined') : t('gui.shieldPending')
+
+  return (
+    <span
+      className={`shrink-0 inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-300 px-2 py-0.5 text-[10px] font-bold text-[#c62828] ${className}`}
+      aria-label={label}
+    >
+      <GuardShieldIcon
+        variant={declined ? 'declined' : 'pending'}
+        className="w-3.5 h-4 shrink-0"
+        title={label}
+      />
+      <span>{label}</span>
+    </span>
   )
 }
 

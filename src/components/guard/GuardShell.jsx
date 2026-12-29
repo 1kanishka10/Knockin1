@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/authHelpers.js'
-import { formatShiftSummary } from './guardHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
+import LanguageToggle from '../LanguageToggle.jsx'
+import { formatShiftSummary, isCurrentlyOnShift } from './guardHelpers.js'
 import { KnockinShieldMark, MenuPanelIcon } from './GuardIcons.jsx'
 
 /**
@@ -21,6 +23,7 @@ export default function GuardShell({
 }) {
   const navigate = useNavigate()
   const { signOutUser } = useAuth()
+  const { t } = useLanguage()
   const [menuOpen, setMenuOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -28,9 +31,9 @@ export default function GuardShell({
   const [signOutBusy, setSignOutBusy] = useState(false)
   const [signOutError, setSignOutError] = useState(null)
 
-  const guardName = (user?.name || '').trim() || 'Guard'
-  const isOnShift = Boolean(user?.isOnShift)
-  const shiftSummary = formatShiftSummary(shifts)
+  const guardName = (user?.name || '').trim() || t('role.guard')
+  const isOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
+  const shiftSummary = formatShiftSummary(shifts, t)
   const activeGate = shifts.find((s) => s.isActive)?.gateName || shifts[0]?.gateName || ''
 
   // Close popovers on Escape key.
@@ -81,8 +84,6 @@ export default function GuardShell({
       navigate('/guard', { state: { view: 'live' } })
     } else if (target === 'shifts') {
       navigate('/guard', { state: { view: 'shifts' } })
-    } else if (target === 'swap') {
-      navigate('/guard', { state: { view: 'swap' } })
     } else {
       navigate('/guard', { state: { view: 'home' } })
     }
@@ -95,17 +96,16 @@ export default function GuardShell({
       await signOutUser()
       navigate('/login', { replace: true })
     } catch (err) {
-      setSignOutError(err?.message || 'Could not sign out. Please try again.')
+      setSignOutError(err?.message || t('gui.signOutError'))
       setSignOutBusy(false)
     }
   }
 
   const navItems = [
-    { id: 'home', label: 'Home' },
-    { id: 'saved', label: 'Saved Visitors' },
-    { id: 'live', label: 'Live Gate Visits' },
-    { id: 'shifts', label: 'Set or Change My Shift' },
-    { id: 'swap', label: 'Cover / Swap Shift' },
+    { id: 'home', label: t('gui.navHome') },
+    { id: 'saved', label: t('gui.navSaved') },
+    { id: 'live', label: t('gui.navLive') },
+    { id: 'shifts', label: t('gui.navMyShift') },
   ]
 
   return (
@@ -116,7 +116,7 @@ export default function GuardShell({
           <button
             type="button"
             onClick={handleOpenMenu}
-            aria-label="Open Menu"
+            aria-label={t('gui.openMenu')}
             className="shrink-0 inline-flex items-center justify-center rounded-[10px] border-2 border-[#93C5FD] bg-transparent text-white px-2.5 py-1.5 hover:bg-white/10 active:scale-95 transition"
           >
             <MenuPanelIcon />
@@ -127,20 +127,22 @@ export default function GuardShell({
             <button
               type="button"
               onClick={handleToggleInfo}
-              aria-label="Shift Details"
+              aria-label={t('gui.shiftDetails')}
               aria-expanded={infoOpen}
               className="shrink-0 inline-flex items-center justify-center rounded-[10px] border-2 border-[#93C5FD] bg-transparent text-white text-xs font-bold leading-none px-2.5 py-1.5 tracking-widest hover:bg-white/10 active:scale-95 transition"
             >
               •••
             </button>
           </div>
+
+          <LanguageToggle inline />
         </header>
 
         {/* Backdrop to close shift card on outside tap */}
         {infoOpen && (
           <button
             type="button"
-            aria-label="Close Shift Details"
+            aria-label={t('gui.closeShiftDetails')}
             onClick={() => setInfoOpen(false)}
             className="fixed inset-0 z-20 bg-transparent cursor-default"
           />
@@ -150,17 +152,19 @@ export default function GuardShell({
         {infoOpen && (
           <div
             role="dialog"
-            aria-label="Shift Details"
+            aria-label={t('gui.shiftDetails')}
             className="absolute top-[58px] left-5 right-5 z-30 rounded-[14px] border-2 border-[#93C5FD] bg-white p-3.5 shadow-lg text-[#0B1F3A] flex flex-col gap-1.5"
           >
             <div className="flex items-center justify-between gap-2">
-              <strong className="text-[15px] font-bold">Shift: {shiftSummary}</strong>
+              <strong className="text-[15px] font-bold">
+                {t('gui.shiftLabel', { summary: shiftSummary })}
+              </strong>
               <button
                 type="button"
                 onClick={handleRefreshClick}
                 disabled={refreshing}
-                aria-label="Refresh Shift Status"
-                className="shrink-0 rounded-[10px] border-2 border-[#FFD700] bg-[#FFD700] text-[#0B1F3A] font-bold text-sm px-3 py-1 leading-none hover:brightness-95 active:scale-95 transition disabled:opacity-60"
+                aria-label={t('gui.refreshShift')}
+                className="shrink-0 rounded-[10px] border-2 border-[#16a34a] bg-[#16a34a] text-white font-bold text-sm px-3 py-1 leading-none hover:brightness-95 active:scale-95 transition disabled:opacity-60"
               >
                 {refreshing ? '…' : justRefreshed ? '✓' : '↻'}
               </button>
@@ -174,10 +178,10 @@ export default function GuardShell({
               <span
                 aria-hidden="true"
                 className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
-                  isOnShift ? 'bg-[#16a34a]' : 'bg-amber-500'
+                  isOnShift ? 'bg-[#16a34a]' : 'bg-[#c62828]'
                 }`}
               />
-              <span>{isOnShift ? 'You are on shift' : 'You are off shift'}</span>
+              <span>{isOnShift ? t('gui.onShift') : t('gui.offShift')}</span>
             </p>
           </div>
         )}
@@ -186,7 +190,7 @@ export default function GuardShell({
         {menuOpen && (
           <button
             type="button"
-            aria-label="Close Menu"
+            aria-label={t('gui.closeMenu')}
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 z-30 bg-[#0B1F3A]/35 cursor-default"
           />
@@ -194,7 +198,7 @@ export default function GuardShell({
 
         {/* Slide-out Side Menu */}
         <nav
-          aria-label="Side Menu"
+          aria-label={t('gui.sideMenu')}
           aria-hidden={!menuOpen}
           className={`absolute inset-y-0 left-0 w-[78%] max-w-[310px] z-40 bg-white border-r-2 border-[#93C5FD] p-3.5 flex flex-col gap-1.5 shadow-2xl transition-transform duration-200 ease-out ${
             menuOpen ? 'translate-x-0' : '-translate-x-[105%] pointer-events-none'
@@ -204,7 +208,7 @@ export default function GuardShell({
             <button
               type="button"
               onClick={() => setMenuOpen(false)}
-              aria-label="Close Menu"
+              aria-label={t('gui.closeMenu')}
               className="shrink-0 inline-flex items-center justify-center rounded-[10px] border-0 bg-transparent text-[#0B1F3A] p-1.5 hover:bg-[#DCEEFF] transition"
             >
               <MenuPanelIcon />
@@ -247,7 +251,7 @@ export default function GuardShell({
               disabled={signOutBusy}
               className="w-full rounded-[12px] bg-[#c62828] text-white font-semibold text-[15px] py-2.5 px-4 text-center hover:brightness-95 active:scale-[0.99] transition disabled:opacity-60"
             >
-              {signOutBusy ? 'Signing Out…' : 'Sign Out'}
+              {signOutBusy ? t('gui.signingOut') : t('gui.signOut')}
             </button>
           </div>
         </nav>

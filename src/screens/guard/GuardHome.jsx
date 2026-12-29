@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
 import GuardLiveVisitsStep from '../../components/guard/GuardLiveVisitsStep.jsx'
 import GuardOtpStep from '../../components/guard/GuardOtpStep.jsx'
@@ -9,6 +8,7 @@ import GuardShell from '../../components/guard/GuardShell.jsx'
 import {
   GuardShieldIcon,
   MicGlyph,
+  PendingStatusBadge,
   StopGlyph,
 } from '../../components/guard/GuardIcons.jsx'
 import {
@@ -16,10 +16,13 @@ import {
   detectSpeakerLanguage,
   formatDestinationShort,
   getMissingVisitorFields,
+  isCurrentlyOnShift,
   matchVisitorByPhone,
+  translateOccupation,
 } from '../../components/guard/guardHelpers.js'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import {
   createVisit,
   findVisitor,
@@ -51,16 +54,16 @@ const SILENCE_AUTO_STOP_MS = 1800
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function GuardHome() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, refreshUser } = useAuth()
+  const { lang, t, trErr } = useLanguage()
 
   const userIsApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const userIsOnShift = Boolean(user?.isOnShift)
@@ -74,6 +77,8 @@ export default function GuardHome() {
   const [shifts, setShifts] = useState([])
   const [shiftsLoading, setShiftsLoading] = useState(true)
   const [shiftsError, setShiftsError] = useState(null)
+
+  const computedOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
 
   // Live visits
   const [visits, setVisits] = useState([])
@@ -203,7 +208,7 @@ export default function GuardHome() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setShiftsError(err?.message || 'Could not load your shifts.')
+        if (!cancelled) setShiftsError(trErr(err?.message, 'gui.errLoadShifts'))
       })
       .finally(() => {
         if (!cancelled) setShiftsLoading(false)
@@ -211,7 +216,7 @@ export default function GuardHome() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [trErr])
 
   const loadVisits = useCallback(
     async ({ silent = false } = {}) => {
@@ -224,12 +229,12 @@ export default function GuardHome() {
           setVisitsError(null)
         }
       } catch (err) {
-        if (mountedRef.current) setVisitsError(err?.message || 'Could not load visits.')
+        if (mountedRef.current) setVisitsError(trErr(err?.message, 'gui.errLoadVisits'))
       } finally {
         if (mountedRef.current && !silent) setVisitsLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId],
+    [userIsApprovedGuard, userSocietyId, trErr],
   )
 
   useEffect(() => {
@@ -243,7 +248,7 @@ export default function GuardHome() {
         }
       })
       .catch((err) => {
-        if (!cancelled) setVisitsError(err?.message || 'Could not load visits.')
+        if (!cancelled) setVisitsError(trErr(err?.message, 'gui.errLoadVisits'))
       })
       .finally(() => {
         if (!cancelled) setVisitsLoading(false)
@@ -258,7 +263,7 @@ export default function GuardHome() {
       cancelled = true
       subscription.unsubscribe()
     }
-  }, [userIsApprovedGuard, userSocietyId, loadVisits])
+  }, [userIsApprovedGuard, userSocietyId, loadVisits, trErr])
 
   const loadSavedVisitors = useCallback(
     async (queryText = '') => {
@@ -270,13 +275,13 @@ export default function GuardHome() {
         if (mountedRef.current) setSavedVisitors(visitors || [])
       } catch (err) {
         if (mountedRef.current) {
-          setSavedError(err?.message || 'Could not load saved visitors.')
+          setSavedError(trErr(err?.message, 'gui.errLoadSaved'))
         }
       } finally {
         if (mountedRef.current) setSavedLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId],
+    [userIsApprovedGuard, userSocietyId, trErr],
   )
 
   useEffect(() => {
@@ -384,7 +389,7 @@ export default function GuardHome() {
       const prompt = buildMissingPrompt(missing, activeLang)
       setStatusMessage(prompt)
       setVoiceError(null)
-      speakText(prompt, activeLang, 1.05)
+      speakText(prompt, activeLang, 0.95)
       return false
     }
 
@@ -417,7 +422,7 @@ export default function GuardHome() {
   async function handleParseCapturedSpeech(textToParse) {
     const clean = String(textToParse || '').trim()
     if (!clean) {
-      setVoiceError('No speech detected. Tap the mic and speak clearly.')
+      setVoiceError(t('gui.errNoSpeech'))
       return
     }
 
@@ -426,7 +431,7 @@ export default function GuardHome() {
     setTranscript(clean)
     setParsing(true)
     setVoiceError(null)
-    setStatusMessage(detectedLang === 'hi-IN' ? 'समझ रहे हैं…' : 'Understanding…')
+    setStatusMessage(t('gui.micUnderstanding'))
 
     try {
       const result = await parseVoice({
@@ -471,9 +476,7 @@ export default function GuardHome() {
     } catch (err) {
       if (!mountedRef.current) return
       setStatusMessage('')
-      setVoiceError(
-        err?.message || 'Could not understand speech. Tap the mic to retry or enter manually.',
-      )
+      setVoiceError(trErr(err?.message, 'gui.errParse'))
     } finally {
       if (mountedRef.current) setParsing(false)
     }
@@ -492,7 +495,7 @@ export default function GuardHome() {
 
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
-      setVoiceError('Speech recognition is not supported on this browser. Enter details manually.')
+      setVoiceError(t('gui.errSpeechUnsupported'))
       return
     }
 
@@ -525,7 +528,7 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) {
         setListening(true)
-        setStatusMessage('Listening… Speak name, phone, work, and flat or General.')
+        setStatusMessage(t('gui.micListeningHint'))
       }
     }
 
@@ -558,7 +561,7 @@ export default function GuardHome() {
       if (!mountedRef.current) return
       setListening(false)
       setStatusMessage('')
-      setVoiceError(getSpeechErrorMessage(event.error))
+      setVoiceError(trErr(getSpeechErrorMessage(event.error), 'gui.errParse'))
     }
 
     recognition.onend = () => {
@@ -574,7 +577,7 @@ export default function GuardHome() {
         handleParseCapturedSpeech(captured)
       } else if (!hadError) {
         setStatusMessage('')
-        setVoiceError('No speech detected. Tap the mic and speak clearly.')
+        setVoiceError(t('gui.errNoSpeech'))
       }
     }
 
@@ -584,7 +587,7 @@ export default function GuardHome() {
     } catch (err) {
       recognitionRef.current = null
       setListening(false)
-      setVoiceError(err?.message || 'Could not start the microphone.')
+      setVoiceError(trErr(err?.message, 'gui.errStartMic'))
     }
   }
 
@@ -595,7 +598,7 @@ export default function GuardHome() {
     }
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
-      setSavedError('Speech recognition is not supported on this browser.')
+      setSavedError(t('gui.errSpeechUnsupported'))
       return
     }
     setSavedError(null)
@@ -608,31 +611,21 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) setSavedListening(true)
     }
-    recognition.onresult = async (event) => {
-      const raw = event.results?.[0]?.[0]?.transcript || ''
-      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+    recognition.onresult = (event) => {
+      const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
       if (!mountedRef.current) return
-      if (digits) {
+      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+      const looksLikePhone = digits.length >= 6 && !/\p{L}{3,}/u.test(raw)
+      if (looksLikePhone) {
         setSavedSearch(digits)
-        if (digits.length === 10 && userSocietyId) {
-          try {
-            const { visitors } = await findVisitor({ societyId: userSocietyId, query: digits })
-            const exact = matchVisitorByPhone(visitors, digits)
-            if (exact && mountedRef.current) {
-              navigate(`/guard/visitor/${exact.id}`)
-            }
-          } catch {
-            // Leave search query visible so list loads normally.
-          }
-        }
       } else {
-        setSavedSearch(raw.trim())
+        setSavedSearch(raw)
       }
     }
     recognition.onerror = (event) => {
       if (mountedRef.current) {
         setSavedListening(false)
-        setSavedError(getSpeechErrorMessage(event.error))
+        setSavedError(trErr(getSpeechErrorMessage(event.error), 'gui.errParse'))
       }
     }
     recognition.onend = () => {
@@ -684,8 +677,9 @@ export default function GuardHome() {
   }
 
   function handleReadAloud() {
-    const { text, lang } = buildReadbackSpeech({
-      language: speakerLang,
+    const readLang = lang === 'hi' ? 'hi-IN' : 'en-IN'
+    const { text, lang: speechLang } = buildReadbackSpeech({
+      language: readLang,
       name: name.trim(),
       nameHi,
       phone: phone.trim(),
@@ -695,7 +689,7 @@ export default function GuardHome() {
       houses,
     })
     setSpeaking(true)
-    speakText(text, lang, 1.1).finally(() => {
+    speakText(text, speechLang, 0.98).finally(() => {
       if (mountedRef.current) setSpeaking(false)
     })
   }
@@ -705,31 +699,32 @@ export default function GuardHome() {
     setFormError(null)
     const cleanPhone = sanitizePhoneDigits(phone)
     if (!name.trim()) {
-      setFormError('Enter visitor name.')
+      setFormError(t('gui.errEnterName'))
       return
     }
     if (cleanPhone.length !== 10) {
-      setFormError('Enter a valid 10-digit phone number.')
+      setFormError(t('gui.errEnterPhone'))
       return
     }
     if (!occupation.trim()) {
-      setFormError('Select or enter occupation / purpose.')
+      setFormError(t('gui.errEnterOcc'))
       return
     }
     const dest = formatDestinationShort(visitType, houses)
     if (!dest) {
-      setFormError('Enter at least one block and flat, or choose General.')
+      setFormError(t('gui.errEnterDest'))
       return
     }
     if (!photoBlob && !reusingMatchedPhoto && !uploadedPhotoPath) {
-      setFormError('Capture a live visitor photo first.')
+      setFormError(t('gui.errCapturePhoto'))
       return
     }
     stopSpeaking()
     setOtpError(null)
     setView('otp')
-    const otpPrompt = speakerLang === 'hi-IN' ? 'कृपया OTP बताइए' : 'Please tell the OTP'
-    speakText(otpPrompt, speakerLang, 1.05)
+    const promptLang = lang === 'hi' ? 'hi-IN' : speakerLang
+    const otpPrompt = promptLang === 'hi-IN' ? t('gui.pleaseTellOtp') : 'Please tell the OTP'
+    speakText(otpPrompt, promptLang, 0.95)
   }
 
   function handleStartOtpSpeech() {
@@ -740,7 +735,7 @@ export default function GuardHome() {
     setOtpError(null)
     const SpeechRecognition = getSpeechRecognitionConstructor()
     if (!SpeechRecognition) {
-      setOtpError('Speech recognition is not supported. Type the OTP below.')
+      setOtpError(t('gui.errOtpUnsupported'))
       return
     }
     const recognition = new SpeechRecognition()
@@ -757,12 +752,12 @@ export default function GuardHome() {
       if (!mountedRef.current) return
       setOtpTranscript(raw)
       if (digits) setOtpInput(digits.slice(0, 6))
-      else setOtpError('Could not hear digits. Please say or type the 6-digit OTP.')
+      else setOtpError(t('gui.errOtpNoDigits'))
     }
     recognition.onerror = (event) => {
       if (mountedRef.current) {
         setOtpListening(false)
-        setOtpError(getSpeechErrorMessage(event.error))
+        setOtpError(trErr(getSpeechErrorMessage(event.error), 'gui.errParse'))
       }
     }
     recognition.onend = () => {
@@ -781,7 +776,7 @@ export default function GuardHome() {
   async function persistVisit({ verifyOtp }) {
     const isGeneral = visitType === 'general'
     if (isGeneral && !verifyOtp) {
-      setOtpError('OTP is required for General visits.')
+      setOtpError(t('gui.errOtpGeneralRequired'))
       return
     }
     setSaving(true)
@@ -792,7 +787,7 @@ export default function GuardHome() {
 
     try {
       if (!userSocietyId) {
-        throw new Error('Could not find your active society. Refresh shift status and try again.')
+        throw new Error(t('gui.errNoSociety'))
       }
 
       let photoPath = uploadedPhotoPath
@@ -843,10 +838,10 @@ export default function GuardHome() {
         sendVisitPush({ visitId: visit.id }).catch(() => {})
       }
       resetEntry()
-      setVisitsNotice(isGeneral ? 'General visit created.' : 'Visit sent for approval.')
+      setVisitsNotice(isGeneral ? t('gui.generalVisitCreated') : t('gui.visitSentForApproval'))
       setView('live')
     } catch (err) {
-      setOtpError(err?.message || 'Could not save visit. Please try again.')
+      setOtpError(trErr(err?.message, 'gui.errSaveVisit'))
     } finally {
       if (mountedRef.current) setSaving(false)
     }
@@ -856,7 +851,7 @@ export default function GuardHome() {
     e?.preventDefault?.()
     const cleanOtp = otpInput.replace(/\D/g, '')
     if (cleanOtp !== SIMULATED_OTP) {
-      setOtpError(`Incorrect OTP. Demo OTP is ${SIMULATED_OTP}.`)
+      setOtpError(t('gui.errIncorrectOtp'))
       return
     }
     persistVisit({ verifyOtp: true })
@@ -874,7 +869,7 @@ export default function GuardHome() {
         sendVisitPush({ visitId: visit.id, event: 'return_in' }).catch(() => {})
       }
     } catch (err) {
-      setVisitsError(err?.message || 'Could not mark visitor in.')
+      setVisitsError(trErr(err?.message, 'gui.errMarkIn'))
     } finally {
       if (mountedRef.current) setActionVisitId(null)
     }
@@ -892,7 +887,7 @@ export default function GuardHome() {
         sendVisitPush({ visitId: visit.id, event: 'return_out' }).catch(() => {})
       }
     } catch (err) {
-      setVisitsError(err?.message || 'Could not mark visitor out.')
+      setVisitsError(trErr(err?.message, 'gui.errMarkOut'))
     } finally {
       if (mountedRef.current) setActionVisitId(null)
     }
@@ -923,7 +918,7 @@ export default function GuardHome() {
             : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
         }`}
       >
-        New Visitor
+        {t('gui.tabNewVisitor')}
       </button>
       <button
         type="button"
@@ -934,7 +929,7 @@ export default function GuardHome() {
             : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
         }`}
       >
-        Saved Visitors
+        {t('gui.tabSavedVisitors')}
       </button>
     </div>
   )
@@ -958,9 +953,7 @@ export default function GuardHome() {
         ? 'live'
         : view === 'shifts'
           ? 'shifts'
-          : view === 'swap'
-            ? 'swap'
-            : 'home'
+          : 'home'
 
   return (
     <GuardShell
@@ -977,13 +970,13 @@ export default function GuardHome() {
 
           {!userIsOnShift && (
             <div className="shrink-0 rounded-[12px] bg-[#DCEEFF] border-2 border-[#93C5FD] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#0B1F3A]">
-              <span>You are off shift. New entries require an active shift.</span>
+              <span>{t('gui.offShiftBanner')}</span>
               <button
                 type="button"
                 onClick={() => handleSelectNav('shifts')}
-                className="shrink-0 rounded-[8px] bg-[#38BDF8] text-[#0B1F3A] px-2.5 py-1 font-bold"
+                className="shrink-0 rounded-[8px] bg-white border border-[#93C5FD] text-[#0B1F3A] px-2.5 py-1 font-bold"
               >
-                Set Shift
+                {t('gui.navMyShift')}
               </button>
             </div>
           )}
@@ -993,7 +986,7 @@ export default function GuardHome() {
               type="button"
               onClick={handleMicPress}
               disabled={!userIsOnShift || parsing}
-              aria-label={listening ? 'Stop Listening' : 'Tap Mic and Speak'}
+              aria-label={listening ? t('gui.micStopLabel') : t('gui.micSpeakLabel')}
               className={`relative w-[170px] h-[170px] rounded-full flex flex-col items-center justify-center gap-2 text-[14px] leading-tight font-semibold text-white border-[8px] border-white transition active:scale-95 disabled:opacity-50 ${
                 listening
                   ? 'bg-[#0284C7] shadow-[0_0_0_4px_#38BDF8,0_10px_22px_rgba(2,132,199,0.4)]'
@@ -1009,32 +1002,32 @@ export default function GuardHome() {
               {listening ? <StopGlyph /> : <MicGlyph />}
               <span className="whitespace-nowrap px-2">
                 {parsing
-                  ? 'Understanding…'
+                  ? t('gui.micUnderstanding')
                   : listening
-                    ? 'Tap to Stop'
-                    : 'Tap Mic & Speak'}
+                    ? t('gui.micTapStop')
+                    : t('gui.micTapSpeak')}
               </span>
             </button>
-
-            {userIsOnShift && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMatchedVisitor(null)
-                  setReusingMatchedPhoto(false)
-                  setView('camera')
-                }}
-                className="text-xs font-semibold text-[#0B1F3A]/80 underline underline-offset-2 hover:text-[#0B1F3A]"
-              >
-                Skip Voice & Enter Manually
-              </button>
-            )}
           </div>
+
+          {userIsOnShift && (
+            <button
+              type="button"
+              onClick={() => {
+                setMatchedVisitor(null)
+                setReusingMatchedPhoto(false)
+                setView('camera')
+              }}
+              className="shrink-0 self-center rounded-[12px] border-2 border-[#FFD700] bg-[#FFD700] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] shadow-sm hover:brightness-95 active:scale-[0.98] transition"
+            >
+              {t('gui.skipVoiceManual')}
+            </button>
+          )}
 
           <div className="shrink-0 flex items-center gap-2.5">
             <div
               aria-live="polite"
-              aria-label="Transcript"
+              aria-label={t('gui.transcriptLabel')}
               className="flex-1 min-h-[82px] max-h-[130px] overflow-y-auto rounded-[14px] bg-[#DCEEFF] p-3 text-sm font-medium text-[#0B1F3A] flex flex-col gap-1.5"
             >
               {voiceError ? (
@@ -1046,9 +1039,7 @@ export default function GuardHome() {
               ) : transcript ? (
                 <p>{transcript}</p>
               ) : (
-                <p className="text-[#0B1F3A]/60">
-                  Say visitor name, 10-digit phone, occupation, and flat or General.
-                </p>
+                <p className="text-[#0B1F3A]/60">{t('gui.transcriptHint')}</p>
               )}
 
               {capturedSummary.length > 0 && (
@@ -1071,7 +1062,7 @@ export default function GuardHome() {
               disabled={!userIsOnShift || parsing}
               className="shrink-0 w-[72px] h-[72px] rounded-full bg-[#15803d] text-white font-bold text-base shadow-md hover:brightness-95 active:scale-95 transition disabled:opacity-45"
             >
-              OK
+              {t('gui.ok')}
             </button>
           </div>
         </main>
@@ -1085,7 +1076,7 @@ export default function GuardHome() {
           <div className="shrink-0 flex gap-2">
             <input
               type="search"
-              placeholder="Search by Phone or Name"
+              placeholder={t('gui.searchSavedPlaceholder')}
               value={savedSearch}
               onChange={(e) => setSavedSearch(e.target.value)}
               className="flex-1 min-w-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A] placeholder:text-[#0B1F3A]/50 focus:border-[#0B1F3A] focus:outline-none"
@@ -1096,7 +1087,7 @@ export default function GuardHome() {
                 onClick={() => setSavedSearch('')}
                 className="shrink-0 rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-semibold text-[#0B1F3A]"
               >
-                Clear
+                {t('common.clear')}
               </button>
             )}
           </div>
@@ -1110,11 +1101,11 @@ export default function GuardHome() {
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
             {savedLoading ? (
               <p className="text-sm font-medium text-[#0B1F3A]/70 py-6 text-center">
-                Loading saved visitors…
+                {t('gui.loadingSaved')}
               </p>
             ) : savedVisitors.length === 0 ? (
               <p className="text-sm font-medium text-[#0B1F3A]/70 py-6 text-center">
-                No matching saved visitors found.
+                {t('gui.noSavedMatch')}
               </p>
             ) : (
               savedVisitors.map((visitor) => {
@@ -1136,11 +1127,16 @@ export default function GuardHome() {
                         <span className="font-bold text-sm text-[#0B1F3A] truncate">
                           {visitor.name}
                         </span>
-                        {shield && <GuardShieldIcon variant={shield} className="w-4 h-[18px] shrink-0" />}
+                        {shield === 'green' || shield === 'gold' ? (
+                          <GuardShieldIcon variant={shield} className="w-4 h-[18px] shrink-0" />
+                        ) : (
+                          <PendingStatusBadge />
+                        )}
                       </div>
                       <p className="text-xs text-[#0B1F3A]/75 truncate">
-                        {visitor.occupation || visitor.purpose || 'Visitor'} ·{' '}
-                        <span className="tabular-nums">{visitor.phone || 'No Phone'}</span>
+                        {translateOccupation(visitor.occupation || visitor.purpose, t) ||
+                          t('gui.visitorFallback')}{' '}
+                        · <span className="tabular-nums">{visitor.phone || t('gui.noPhone')}</span>
                       </p>
                     </div>
                     <span
@@ -1150,7 +1146,7 @@ export default function GuardHome() {
                           : 'bg-[#DCEEFF] text-[#0B1F3A]'
                       }`}
                     >
-                      {visitor.activeVisit ? 'Inside' : 'Outside'}
+                      {visitor.activeVisit ? t('status.inside') : t('status.outside')}
                     </span>
                   </button>
                 )
@@ -1161,13 +1157,19 @@ export default function GuardHome() {
           <button
             type="button"
             onClick={handleSpeakSavedPhone}
-            className={`shrink-0 w-full rounded-[12px] border-2 py-2.5 px-4 text-[15px] font-semibold transition ${
+            aria-label={savedListening ? t('gui.micStopLabel') : t('gui.speakNameOrPhone')}
+            className={`shrink-0 w-full rounded-[14px] border-2 py-2.5 px-4 flex items-center justify-center gap-2.5 text-[15px] font-semibold text-white transition active:scale-[0.99] ${
               savedListening
-                ? 'bg-[#0284C7] border-[#0284C7] text-white'
-                : 'bg-[#DCEEFF] border-[#93C5FD] text-[#0B1F3A]'
+                ? 'bg-[#0284C7] border-[#38BDF8] shadow-[0_0_0_2px_#38BDF8]'
+                : 'bg-[#0B1F3A] border-[#93C5FD] shadow-[0_4px_12px_rgba(11,31,58,0.22)]'
             }`}
           >
-            {savedListening ? 'Listening… Tap to Stop' : '🎤 Speak Phone Number'}
+            {savedListening ? (
+              <StopGlyph className="w-6 h-6 shrink-0" />
+            ) : (
+              <MicGlyph className="w-6 h-7 shrink-0" />
+            )}
+            <span>{savedListening ? t('gui.micTapStop') : t('gui.speakNameOrPhone')}</span>
           </button>
         </main>
       )}
@@ -1177,7 +1179,7 @@ export default function GuardHome() {
         <main className="flex-1 min-h-0 flex flex-col gap-3.5 p-4 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto flex flex-col items-center justify-center gap-3 text-center">
             <span className="rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1 text-xs font-bold text-[#0B1F3A]">
-              Saved Visitor Matched by Phone
+              {t('gui.matchedByPhone')}
             </span>
             <VisitorPhoto
               path={matchedVisitor.photoUrl}
@@ -1186,7 +1188,9 @@ export default function GuardHome() {
             />
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold text-[#0B1F3A]">{matchedVisitor.name}</h2>
-              {getVisitorShieldVariant(matchedVisitor) && (
+              {getVisitorShieldVariant(matchedVisitor) === 'pending' ? (
+                <PendingStatusBadge />
+              ) : (
                 <GuardShieldIcon
                   variant={getVisitorShieldVariant(matchedVisitor)}
                   className="w-5 h-6"
@@ -1194,13 +1198,15 @@ export default function GuardHome() {
               )}
             </div>
             <p className="text-sm font-medium text-[#0B1F3A]/80">
-              {matchedVisitor.occupation || matchedVisitor.purpose || 'Visitor'} ·{' '}
-              <span className="tabular-nums font-semibold">{matchedVisitor.phone}</span>
+              {translateOccupation(matchedVisitor.occupation || matchedVisitor.purpose, t) ||
+                t('gui.visitorFallback')}{' '}
+              · <span className="tabular-nums font-semibold">{matchedVisitor.phone}</span>
             </p>
             {matchedVisitor.verifiedHouses?.length > 0 && (
               <p className="text-xs font-semibold text-[#15803d]">
-                Previously Approved:{' '}
-                {matchedVisitor.verifiedHouses.map((h) => `${h.block}-${h.flat}`).join(', ')}
+                {t('gui.previouslyApproved', {
+                  flats: matchedVisitor.verifiedHouses.map((h) => `${h.block}-${h.flat}`).join(', '),
+                })}
               </p>
             )}
           </div>
@@ -1211,14 +1217,14 @@ export default function GuardHome() {
               onClick={handleConfirmMatchedVisitor}
               className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-3 text-[15px] font-bold"
             >
-              Yes, Same Person
+              {t('gui.yesSamePerson')}
             </button>
             <button
               type="button"
               onClick={handleRejectMatchedVisitor}
               className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-3 text-[15px] font-semibold"
             >
-              No
+              {t('common.no')}
             </button>
           </div>
         </main>
@@ -1280,7 +1286,6 @@ export default function GuardHome() {
         <GuardOtpStep
           phone={sanitizePhoneDigits(phone)}
           visitorName={name.trim()}
-          simulatedOtp={SIMULATED_OTP}
           isGeneral={isGeneral}
           otpInput={otpInput}
           otpTranscript={otpTranscript}
@@ -1313,30 +1318,90 @@ export default function GuardHome() {
         />
       )}
 
-      {/* VIEW: SHIFTS / COVER-SWAP (Step 6 splits & styles GuardShiftControls) */}
-      {(view === 'shifts' || view === 'swap') && (
+      {/* VIEW: MY ASSIGNED SHIFT (Read-only — guards cannot choose, change or swap shifts) */}
+      {view === 'shifts' && (
         <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <h2 className="text-[18px] font-bold text-[#0B1F3A]">{t('gui.myAssignedShift')}</h2>
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              className="rounded-[10px] border-2 border-[#16a34a] bg-[#16a34a] px-3 py-1 text-xs font-bold text-white hover:brightness-95 active:scale-95 transition"
+            >
+              ↻ {t('common.refresh')}
+            </button>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5">
             {shiftsError && (
-              <p role="alert" className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]">
+              <p
+                role="alert"
+                className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]"
+              >
                 {shiftsError}
               </p>
             )}
-            <GuardShiftControls
-              societyId={userSocietyId}
-              userId={user?.id}
-              shifts={shifts}
-              shiftsLoading={shiftsLoading}
-              onShiftChanged={handleRefreshAll}
-              section={view === 'swap' ? 'swap' : 'shift'}
-            />
+
+            <div className="rounded-[14px] bg-[#DCEEFF] border border-[#93C5FD] p-3 flex flex-col gap-2">
+              <p className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
+                    computedOnShift ? 'bg-[#16a34a]' : 'bg-[#c62828]'
+                  }`}
+                />
+                <span>{computedOnShift ? t('gui.onShift') : t('gui.offShift')}</span>
+              </p>
+              {shiftsLoading ? (
+                <p className="text-sm text-[#0B1F3A]/75">{t('gui.loadingAssignedShift')}</p>
+              ) : shifts.length === 0 ? (
+                <p className="text-sm text-[#0B1F3A]/75">{t('gui.noAssignedShift')}</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {shifts.map((shift) => (
+                    <li
+                      key={shift.id}
+                      className="rounded-[10px] bg-white border border-[#93C5FD] p-3 text-xs flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-[#0B1F3A]">{shift.gateName}</strong>
+                        <span className="inline-flex items-center gap-1 font-bold text-[#0B1F3A]">
+                          <span
+                            className={`inline-block w-2 h-2 rounded-full ${
+                              shift.isActive ? 'bg-[#16a34a]' : 'bg-slate-400'
+                            }`}
+                          />
+                          {shift.isActive ? t('gui.active') : t('gui.inactive')}
+                        </span>
+                      </div>
+                      <p className="text-[#0B1F3A]/85 font-medium">
+                        {shift.shiftStartTime && shift.shiftEndTime
+                          ? t('gui.dailyIst', {
+                              start: shift.shiftStartTime,
+                              end: shift.shiftEndTime,
+                            })
+                          : shift.shiftStart && shift.shiftEnd
+                            ? `${shift.shiftStart} – ${shift.shiftEnd}`
+                            : t('gui.timingNotSet')}
+                      </p>
+                      {shift.changeNote && (
+                        <p className="text-[#0284C7]">{shift.changeNote}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <p className="text-xs text-[#0B1F3A]/70 px-1">{t('gui.shiftManagedBySec')}</p>
           </div>
+
           <button
             type="button"
             onClick={() => handleSelectNav('home')}
-            className="shrink-0 w-full rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold"
+            className="shrink-0 w-full rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2.5 px-4 text-sm font-bold hover:brightness-95 active:scale-[0.99] transition"
           >
-            Back to Home
+            {t('gui.backToHome')}
           </button>
         </main>
       )}
