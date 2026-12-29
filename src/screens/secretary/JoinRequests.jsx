@@ -148,20 +148,18 @@ export default function JoinRequests() {
       </header>
 
       <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
-        <div className="[&>div]:rounded-[1.75rem] [&>div]:bg-white [&>div]:border [&>div]:border-[#BAE6FD] [&>div]:p-5 [&>div]:shadow-xl [&>div]:shadow-[#0B1F3A]/10 [&>div]:flex [&>div]:flex-col [&>div]:gap-3.5 [&_p]:text-lg [&_p]:font-semibold [&_p]:text-[#0B1F3A] [&_strong]:inline-block [&_strong]:rounded-xl [&_strong]:bg-[#E0F2FE] [&_strong]:px-3 [&_strong]:py-1 [&_strong]:text-xl [&_strong]:font-extrabold [&_strong]:tracking-wider [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_button]:min-h-14 [&_button]:flex-1 [&_button]:rounded-2xl [&_button]:bg-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-white [&_button:hover]:bg-[#132F55] [&_a]:flex [&_a]:min-h-14 [&_a]:flex-1 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-2xl [&_a]:bg-[#E0F2FE] [&_a]:border-2 [&_a]:border-[#7DD3FC] [&_a]:px-5 [&_a]:py-3 [&_a]:text-lg [&_a]:font-bold [&_a]:text-[#0B1F3A] [&_a:hover]:bg-[#BAE6FD] [&_p[role=alert]]:rounded-2xl [&_p[role=alert]]:bg-white [&_p[role=alert]]:border-2 [&_p[role=alert]]:border-[#0B1F3A] [&_p[role=alert]]:border-l-8 [&_p[role=alert]]:px-4 [&_p[role=alert]]:py-3 [&_p[role=alert]]:text-base [&_p[role=alert]]:font-bold">
+        <div className="[&>div]:rounded-[1.75rem] [&>div]:bg-white [&>div]:border [&>div]:border-[#BAE6FD] [&>div]:p-5 [&>div]:shadow-xl [&>div]:shadow-[#0B1F3A]/10 [&>div]:flex [&>div]:flex-col [&>div]:gap-3.5 [&_p:not([role=alert])]:text-lg [&_p:not([role=alert])]:font-semibold [&_p:not([role=alert])]:text-[#0B1F3A] [&_strong]:inline-block [&_strong]:rounded-xl [&_strong]:bg-[#E0F2FE] [&_strong]:px-3 [&_strong]:py-1 [&_strong]:text-xl [&_strong]:font-extrabold [&_strong]:tracking-wider [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_button]:min-h-14 [&_button]:flex-1 [&_button]:rounded-2xl [&_button]:bg-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-white [&_button:hover]:bg-[#132F55] [&_a]:flex [&_a]:min-h-14 [&_a]:flex-1 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-2xl [&_a]:bg-[#E0F2FE] [&_a]:border-2 [&_a]:border-[#7DD3FC] [&_a]:px-5 [&_a]:py-3 [&_a]:text-lg [&_a]:font-bold [&_a]:text-[#0B1F3A] [&_a:hover]:bg-[#BAE6FD]">
           <ShareSocietyCode societyName={user?.societyName} societyCode={user?.societyCode} />
         </div>
 
-        <nav className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <nav className="flex flex-col gap-3">
           <Link
             to="/secretary/guard-shifts"
             className="flex min-h-14 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
           >
             {t('secJoin.guardShifts')}
           </Link>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </nav>
 
         <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
@@ -198,7 +196,7 @@ export default function JoinRequests() {
           {error && (
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
             >
               {trErr(error.raw, error.fallback)}
             </p>
@@ -230,8 +228,15 @@ export default function JoinRequests() {
                         <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
                           <strong>{req.name}</strong>
                         </p>
-                        <p className="text-base font-bold text-[#0284C7]">
-                          ({t(`role.${req.requestedRole}`)}) — {t(`status.${req.status}`)}
+                        <p className="text-base font-bold text-[#0284C7] flex flex-wrap items-center gap-2">
+                          <span>({t(`role.${req.requestedRole}`)})</span>
+                          {req.status === 'pending' ? (
+                            <span className="inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-extrabold text-white">
+                              {t(`status.${req.status}`)}
+                            </span>
+                          ) : (
+                            <span>— {t(`status.${req.status}`)}</span>
+                          )}
                         </p>
                         {req.phone && (
                           <p className="text-base sm:text-lg font-medium text-[#334E6F]">

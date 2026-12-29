@@ -219,20 +219,18 @@ export default function GuardShifts() {
       </header>
 
       <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
-        <div className="[&>div]:rounded-[1.75rem] [&>div]:bg-white [&>div]:border [&>div]:border-[#BAE6FD] [&>div]:p-5 [&>div]:shadow-xl [&>div]:shadow-[#0B1F3A]/10 [&>div]:flex [&>div]:flex-col [&>div]:gap-3.5 [&_p]:text-lg [&_p]:font-semibold [&_p]:text-[#0B1F3A] [&_strong]:inline-block [&_strong]:rounded-xl [&_strong]:bg-[#E0F2FE] [&_strong]:px-3 [&_strong]:py-1 [&_strong]:text-xl [&_strong]:font-extrabold [&_strong]:tracking-wider [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_button]:min-h-14 [&_button]:flex-1 [&_button]:rounded-2xl [&_button]:bg-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-white [&_button:hover]:bg-[#132F55] [&_a]:flex [&_a]:min-h-14 [&_a]:flex-1 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-2xl [&_a]:bg-[#E0F2FE] [&_a]:border-2 [&_a]:border-[#7DD3FC] [&_a]:px-5 [&_a]:py-3 [&_a]:text-lg [&_a]:font-bold [&_a]:text-[#0B1F3A] [&_a:hover]:bg-[#BAE6FD] [&_p[role=alert]]:rounded-2xl [&_p[role=alert]]:bg-white [&_p[role=alert]]:border-2 [&_p[role=alert]]:border-[#0B1F3A] [&_p[role=alert]]:border-l-8 [&_p[role=alert]]:px-4 [&_p[role=alert]]:py-3 [&_p[role=alert]]:text-base [&_p[role=alert]]:font-bold">
+        <div className="[&>div]:rounded-[1.75rem] [&>div]:bg-white [&>div]:border [&>div]:border-[#BAE6FD] [&>div]:p-5 [&>div]:shadow-xl [&>div]:shadow-[#0B1F3A]/10 [&>div]:flex [&>div]:flex-col [&>div]:gap-3.5 [&_p:not([role=alert])]:text-lg [&_p:not([role=alert])]:font-semibold [&_p:not([role=alert])]:text-[#0B1F3A] [&_strong]:inline-block [&_strong]:rounded-xl [&_strong]:bg-[#E0F2FE] [&_strong]:px-3 [&_strong]:py-1 [&_strong]:text-xl [&_strong]:font-extrabold [&_strong]:tracking-wider [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_button]:min-h-14 [&_button]:flex-1 [&_button]:rounded-2xl [&_button]:bg-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-white [&_button:hover]:bg-[#132F55] [&_a]:flex [&_a]:min-h-14 [&_a]:flex-1 [&_a]:items-center [&_a]:justify-center [&_a]:rounded-2xl [&_a]:bg-[#E0F2FE] [&_a]:border-2 [&_a]:border-[#7DD3FC] [&_a]:px-5 [&_a]:py-3 [&_a]:text-lg [&_a]:font-bold [&_a]:text-[#0B1F3A] [&_a:hover]:bg-[#BAE6FD]">
           <ShareSocietyCode societyName={user?.societyName} societyCode={user?.societyCode} />
         </div>
 
-        <nav className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <nav className="flex flex-col gap-3">
           <Link
             to="/secretary/join-requests"
             className="flex min-h-14 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
           >
             {t('secShift.joinRequests')}
           </Link>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </nav>
 
         {feedback && (
@@ -243,7 +241,7 @@ export default function GuardShifts() {
         {error && (
           <p
             role="alert"
-            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A]"
+            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800"
           >
             {trErr(error.raw, error.fallback)}
           </p>
@@ -262,7 +260,7 @@ export default function GuardShifts() {
               <p className="text-base font-medium text-[#334E6F]">
                 {t('secShift.scheduleDesc')}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                 <button
                   type="button"
                   onClick={() => handleShiftModeChange(3)}
@@ -270,11 +268,45 @@ export default function GuardShifts() {
                   aria-pressed={shiftsPerDay === 3}
                   className={
                     shiftsPerDay === 3
-                      ? 'min-h-14 rounded-2xl bg-[#0B1F3A] px-4 py-3 text-base font-bold text-white shadow-md transition disabled:opacity-60'
-                      : 'min-h-14 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
+                      ? 'flex h-full flex-col items-start gap-2.5 rounded-2xl bg-[#0B1F3A] border-2 border-[#0B1F3A] p-4 text-left text-white shadow-md transition disabled:opacity-60'
+                      : 'flex h-full flex-col items-start gap-2.5 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] p-4 text-left text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
                   }
                 >
-                  {t('secShift.mode3')}
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-lg sm:text-xl font-extrabold leading-tight">
+                      {t('secShift.mode3Title')}
+                    </span>
+                    {shiftsPerDay === 3 && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#38BDF8] text-[#0B1F3A]"
+                      >
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                          <path d="M4.5 10.5 8 14l7.5-8" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={
+                      shiftsPerDay === 3
+                        ? 'text-xs font-bold uppercase tracking-wide text-[#BAE6FD]'
+                        : 'text-xs font-bold uppercase tracking-wide text-[#0284C7]'
+                    }
+                  >
+                    {t('secShift.mode3Sub')}
+                  </span>
+                  <div
+                    className={
+                      shiftsPerDay === 3
+                        ? 'flex flex-col gap-1 text-sm sm:text-base font-semibold text-white/95'
+                        : 'flex flex-col gap-1 text-sm sm:text-base font-semibold text-[#334E6F]'
+                    }
+                  >
+                    <span>{t('shift.morning')}</span>
+                    <span>{t('shift.evening')}</span>
+                    <span>{t('shift.night3')}</span>
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -283,11 +315,44 @@ export default function GuardShifts() {
                   aria-pressed={shiftsPerDay === 2}
                   className={
                     shiftsPerDay === 2
-                      ? 'min-h-14 rounded-2xl bg-[#0B1F3A] px-4 py-3 text-base font-bold text-white shadow-md transition disabled:opacity-60'
-                      : 'min-h-14 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
+                      ? 'flex h-full flex-col items-start gap-2.5 rounded-2xl bg-[#0B1F3A] border-2 border-[#0B1F3A] p-4 text-left text-white shadow-md transition disabled:opacity-60'
+                      : 'flex h-full flex-col items-start gap-2.5 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] p-4 text-left text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
                   }
                 >
-                  {t('secShift.mode2')}
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="text-lg sm:text-xl font-extrabold leading-tight">
+                      {t('secShift.mode2Title')}
+                    </span>
+                    {shiftsPerDay === 2 && (
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#38BDF8] text-[#0B1F3A]"
+                      >
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                          <path d="M4.5 10.5 8 14l7.5-8" />
+                        </svg>
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={
+                      shiftsPerDay === 2
+                        ? 'text-xs font-bold uppercase tracking-wide text-[#BAE6FD]'
+                        : 'text-xs font-bold uppercase tracking-wide text-[#0284C7]'
+                    }
+                  >
+                    {t('secShift.mode2Sub')}
+                  </span>
+                  <div
+                    className={
+                      shiftsPerDay === 2
+                        ? 'flex flex-col gap-1 text-sm sm:text-base font-semibold text-white/95'
+                        : 'flex flex-col gap-1 text-sm sm:text-base font-semibold text-[#334E6F]'
+                    }
+                  >
+                    <span>{t('shift.day')}</span>
+                    <span>{t('shift.night2')}</span>
+                  </div>
                 </button>
               </div>
             </section>
@@ -435,7 +500,13 @@ export default function GuardShifts() {
                         <span>
                           {req.requesterGuardName} → {req.targetGuardName}
                         </span>
-                        <span className="inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase text-[#0B1F3A]">
+                        <span
+                          className={
+                            req.status === 'pending'
+                              ? 'inline-flex rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-extrabold uppercase text-white'
+                              : 'inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase text-[#0B1F3A]'
+                          }
+                        >
                           {t(`status.${req.status}`)}
                         </span>
                       </p>

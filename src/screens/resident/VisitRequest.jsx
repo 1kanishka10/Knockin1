@@ -189,7 +189,7 @@ export default function VisitRequest() {
         {error && (
           <p
             role="alert"
-            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
           >
             {trErr(error.raw, error.fallback)}
           </p>
@@ -209,9 +209,22 @@ export default function VisitRequest() {
                 className="w-48 h-48 sm:w-56 sm:h-56 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
               />
             ) : (
-              <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-6 text-center text-base sm:text-lg font-medium text-[#334E6F]">
-                {photoError ? t(photoError) : t('vr.noPhoto')}
-              </p>
+              <div
+                role="img"
+                aria-label={visit.visitorName || t('vr.noPhoto')}
+                data-photo-error={photoError ? 'true' : undefined}
+                className="w-48 h-48 sm:w-56 sm:h-56 rounded-3xl border-4 border-[#BAE6FD] bg-[#E0F2FE] flex items-center justify-center shadow-md mx-auto"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  className="h-3/5 w-3/5 text-[#0284C7]"
+                >
+                  <circle cx="32" cy="22" r="11" fill="currentColor" />
+                  <path d="M12 54c0-11 9-18 20-18s20 7 20 18v2H12v-2Z" fill="currentColor" />
+                </svg>
+              </div>
             )}
 
             <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 sm:p-5 flex flex-col gap-2 text-lg text-[#0B1F3A]">
@@ -232,15 +245,27 @@ export default function VisitRequest() {
               <p>
                 <strong>{t('vr.requestedAt')}</strong> {formatDateTime(visit.createdAt)}
               </p>
-              <p>
+              <p className="flex flex-wrap items-center gap-2">
                 <strong>{t('vr.yourStatus')}</strong>{' '}
-                <span className="font-extrabold text-[#0284C7]">
-                  {myHouse ? formatHouseStatus(myHouse.status, t) : t('vr.notLinked')}
-                </span>
+                {myHouse?.status === 'pending' ? (
+                  <span className="inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-sm sm:text-base font-extrabold text-white">
+                    {formatHouseStatus(myHouse.status, t)}
+                  </span>
+                ) : (
+                  <span className="font-extrabold text-[#0284C7]">
+                    {myHouse ? formatHouseStatus(myHouse.status, t) : t('vr.notLinked')}
+                  </span>
+                )}
               </p>
-              <p>
+              <p className="flex flex-wrap items-center gap-2">
                 <strong>{t('vr.gateStatus')}</strong>{' '}
-                <span className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]">
+                <span
+                  className={
+                    visit.gateStatus === 'waiting'
+                      ? 'inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-base font-extrabold uppercase tracking-wide text-white'
+                      : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]'
+                  }
+                >
                   {t(`status.${visit.gateStatus}`)}
                 </span>
               </p>
@@ -306,13 +331,17 @@ export default function VisitRequest() {
                       >
                         <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
                       </svg>
-                      <span>
-                        {t('vr.callGuardBtn', {
-                          name: guard.name,
-                          gate: guard.gateName,
-                          phone: guard.phone,
-                        })}
-                      </span>
+                      <div className="flex flex-col min-w-0 leading-snug">
+                        <span className="text-base sm:text-lg font-extrabold text-[#0B1F3A] break-words">
+                          {guard.name}
+                        </span>
+                        <span className="text-sm sm:text-base font-semibold text-[#0284C7] break-words">
+                          {guard.gateName}
+                        </span>
+                        <span className="text-sm sm:text-base font-bold text-[#334E6F] tabular-nums">
+                          {guard.phone}
+                        </span>
+                      </div>
                     </a>
                   ) : (
                     <span className="block rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3 text-base sm:text-lg font-medium text-[#334E6F]">
@@ -334,9 +363,7 @@ export default function VisitRequest() {
               {t('vr.backHome')}
             </Link>
           </nav>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </div>
       </div>
     </main>

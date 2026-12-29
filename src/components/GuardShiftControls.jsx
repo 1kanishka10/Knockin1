@@ -356,7 +356,7 @@ export default function GuardShiftControls({
           {shiftError && (
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base font-bold text-[#0B1F3A]"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
             >
               {trErr(shiftError.raw, shiftError.fallback)}
             </p>
@@ -399,7 +399,7 @@ export default function GuardShiftControls({
         {collabError && (
           <p
             role="alert"
-            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base font-bold text-[#0B1F3A]"
+            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
           >
             {trErr(collabError.raw, collabError.fallback)}
           </p>
@@ -632,7 +632,13 @@ export default function GuardShiftControls({
                       </span>
                       :{' '}
                       {req.requesterGuardName} → {req.targetGuardName}{' '}
-                      <span className="inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase">
+                      <span
+                        className={
+                          req.status === 'pending'
+                            ? 'inline-flex rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-extrabold uppercase text-white'
+                            : 'inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase'
+                        }
+                      >
                         {t(`status.${req.status}`)}
                       </span>
                     </p>

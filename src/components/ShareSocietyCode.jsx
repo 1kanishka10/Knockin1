@@ -39,7 +39,14 @@ export default function ShareSocietyCode({ societyName, societyCode }) {
           {t('share.whatsapp')}
         </a>
       </div>
-      {copyError && <p role="alert">{copyError}</p>}
+      {copyError && (
+        <p
+          role="alert"
+          className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
+        >
+          {copyError}
+        </p>
+      )}
     </div>
   )
 }
