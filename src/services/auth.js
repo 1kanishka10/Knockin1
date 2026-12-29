@@ -33,7 +33,7 @@ export function normalizeIndianPhone(rawPhone) {
     return `+${digits}`
   }
 
-  throw new Error('Enter a valid 10-digit Indian mobile number.')
+  throw new Error('Enter a valid 10-digit mobile number.')
 }
 
 /**
