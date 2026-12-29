@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import GuardShiftControls from '../../components/GuardShiftControls.jsx'
+import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
 import GuardShell from '../../components/guard/GuardShell.jsx'
 import {
   GuardShieldIcon,
@@ -16,7 +17,6 @@ import {
   matchVisitorByPhone,
   OCCUPATION_OPTIONS,
 } from '../../components/guard/guardHelpers.js'
-import LiveCamera from '../../components/LiveCamera.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import {
@@ -151,7 +151,6 @@ export default function GuardHome() {
   // Photo capture
   const [photoBlob, setPhotoBlob] = useState(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState(null)
-  const [cameraResetKey, setCameraResetKey] = useState(0)
 
   // Profile / OTP / Saving
   const [formError, setFormError] = useState(null)
@@ -363,7 +362,6 @@ export default function GuardHome() {
     setReusingMatchedPhoto(false)
     setPhotoBlob(null)
     setPhotoPreviewUrl(null)
-    setCameraResetKey((k) => k + 1)
     setUploadedPhotoPath(null)
     setSavedVisitorRecord(null)
     setOtpInput('')
@@ -1234,38 +1232,15 @@ export default function GuardHome() {
         </main>
       )}
 
-      {/* VIEW: LIVE CAMERA (Step 3 upgrades this into dedicated GuardCameraStep) */}
+      {/* VIEW: LIVE CAMERA (ask permission -> photo preview -> full visitor profile) */}
       {view === 'camera' && (
-        <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
-          <h2 className="shrink-0 text-lg font-bold text-[#0B1F3A]">Visitor Live Photo</h2>
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
-            <LiveCamera
-              key={cameraResetKey}
-              label="Capture Live Photo"
-              facingMode="environment"
-              alt="Captured visitor photo"
-              onCapture={handlePhotoCapture}
-              previewUrl={photoPreviewUrl}
-            />
-          </div>
-          <div className="shrink-0 flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => setView('home')}
-              className="rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-3 px-4 text-sm font-semibold"
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('profile')}
-              disabled={!photoBlob && !reusingMatchedPhoto && !uploadedPhotoPath}
-              className="flex-1 rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-3 px-4 text-sm font-bold disabled:opacity-45"
-            >
-              Continue to Profile
-            </button>
-          </div>
-        </main>
+        <GuardCameraStep
+          previewUrl={photoPreviewUrl}
+          hasExistingPhoto={Boolean(reusingMatchedPhoto || uploadedPhotoPath)}
+          onCapture={handlePhotoCapture}
+          onBack={() => setView('home')}
+          onContinue={() => setView('profile')}
+        />
       )}
 
       {/* VIEW: FULL VISITOR PROFILE (Step 4 upgrades this into dedicated GuardProfileStep) */}
