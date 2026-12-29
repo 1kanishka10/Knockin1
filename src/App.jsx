@@ -27,124 +27,128 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
-          <LanguageToggle />
-          <div className="min-h-dvh flex flex-col">
-          <div className="flex-1">
-            <Routes>
-              <Route path="/" element={<Splash />} />
+          <div className="mobile-backdrop">
+            <div className="mobile-shell">
+              <LanguageToggle />
+              <div className="mobile-scroll flex flex-col">
+                <div className="flex-1">
+                  <Routes>
+                    <Route path="/" element={<Splash />} />
 
-              <Route
-                path="/login"
-                element={
-                  <PublicOnlyRoute>
-                    <Login />
-                  </PublicOnlyRoute>
-                }
-              />
+                    <Route
+                      path="/login"
+                      element={
+                        <PublicOnlyRoute>
+                          <Login />
+                        </PublicOnlyRoute>
+                      }
+                    />
 
-              <Route
-                path="/create-or-join"
-                element={
-                  <NoMembershipRoute>
-                    <CreateOrJoin />
-                  </NoMembershipRoute>
-                }
-              />
-              <Route
-                path="/create-society"
-                element={
-                  <NoMembershipRoute>
-                    <CreateSociety />
-                  </NoMembershipRoute>
-                }
-              />
-              <Route
-                path="/join-society"
-                element={
-                  <JoinSocietyRoute>
-                    <JoinSociety />
-                  </JoinSocietyRoute>
-                }
-              />
-              <Route
-                path="/pending-approval"
-                element={
-                  <PendingOrRejectedRoute>
-                    <PendingApproval />
-                  </PendingOrRejectedRoute>
-                }
-              />
+                    <Route
+                      path="/create-or-join"
+                      element={
+                        <NoMembershipRoute>
+                          <CreateOrJoin />
+                        </NoMembershipRoute>
+                      }
+                    />
+                    <Route
+                      path="/create-society"
+                      element={
+                        <NoMembershipRoute>
+                          <CreateSociety />
+                        </NoMembershipRoute>
+                      }
+                    />
+                    <Route
+                      path="/join-society"
+                      element={
+                        <JoinSocietyRoute>
+                          <JoinSociety />
+                        </JoinSocietyRoute>
+                      }
+                    />
+                    <Route
+                      path="/pending-approval"
+                      element={
+                        <PendingOrRejectedRoute>
+                          <PendingApproval />
+                        </PendingOrRejectedRoute>
+                      }
+                    />
 
-              <Route
-                path="/secretary/join-requests"
-                element={
-                  <RoleRoute allowedRole="secretary">
-                    <JoinRequests />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/secretary/guard-shifts"
-                element={
-                  <RoleRoute allowedRole="secretary">
-                    <GuardShifts />
-                  </RoleRoute>
-                }
-              />
+                    <Route
+                      path="/secretary/join-requests"
+                      element={
+                        <RoleRoute allowedRole="secretary">
+                          <JoinRequests />
+                        </RoleRoute>
+                      }
+                    />
+                    <Route
+                      path="/secretary/guard-shifts"
+                      element={
+                        <RoleRoute allowedRole="secretary">
+                          <GuardShifts />
+                        </RoleRoute>
+                      }
+                    />
 
-              <Route
-                path="/guard"
-                element={
-                  <RoleRoute allowedRole="guard">
-                    <GuardHome />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/guard/visitor"
-                element={
-                  <RoleRoute allowedRole="guard">
-                    <VisitorProfile />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/guard/visitor/:visitorId"
-                element={
-                  <RoleRoute allowedRole="guard">
-                    <VisitorProfile />
-                  </RoleRoute>
-                }
-              />
+                    <Route
+                      path="/guard"
+                      element={
+                        <RoleRoute allowedRole="guard">
+                          <GuardHome />
+                        </RoleRoute>
+                      }
+                    />
+                    <Route
+                      path="/guard/visitor"
+                      element={
+                        <RoleRoute allowedRole="guard">
+                          <VisitorProfile />
+                        </RoleRoute>
+                      }
+                    />
+                    <Route
+                      path="/guard/visitor/:visitorId"
+                      element={
+                        <RoleRoute allowedRole="guard">
+                          <VisitorProfile />
+                        </RoleRoute>
+                      }
+                    />
 
-              <Route
-                path="/resident"
-                element={
-                  <RoleRoute allowedRole="resident">
-                    <ResidentHome />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/resident/visit"
-                element={
-                  <RoleRoute allowedRole="resident">
-                    <VisitRequest />
-                  </RoleRoute>
-                }
-              />
-              <Route
-                path="/resident/visit/:visitId"
-                element={
-                  <RoleRoute allowedRole="resident">
-                    <VisitRequest />
-                  </RoleRoute>
-                }
-              />
+                    <Route
+                      path="/resident"
+                      element={
+                        <RoleRoute allowedRole="resident">
+                          <ResidentHome />
+                        </RoleRoute>
+                      }
+                    />
+                    <Route
+                      path="/resident/visit"
+                      element={
+                        <RoleRoute allowedRole="resident">
+                          <VisitRequest />
+                        </RoleRoute>
+                      }
+                    />
+                    <Route
+                      path="/resident/visit/:visitId"
+                      element={
+                        <RoleRoute allowedRole="resident">
+                          <VisitRequest />
+                        </RoleRoute>
+                      }
+                    />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </div>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </div>
+              </div>
+            </div>
           </div>
         </BrowserRouter>
       </AuthProvider>
