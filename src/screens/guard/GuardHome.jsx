@@ -611,7 +611,7 @@ export default function GuardHome() {
       const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
       if (!mountedRef.current) return
       const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
-      const looksLikePhone = digits.length >= 6 && !/[a-zA-Z\u0900-\u097F]{3,}/.test(raw)
+      const looksLikePhone = digits.length >= 6 && !/\p{L}{3,}/u.test(raw)
       if (looksLikePhone) {
         setSavedSearch(digits)
       } else {
