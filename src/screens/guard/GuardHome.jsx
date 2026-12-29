@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
 import GuardLiveVisitsStep from '../../components/guard/GuardLiveVisitsStep.jsx'
 import GuardOtpStep from '../../components/guard/GuardOtpStep.jsx'
@@ -948,9 +947,7 @@ export default function GuardHome() {
         ? 'live'
         : view === 'shifts'
           ? 'shifts'
-          : view === 'swap'
-            ? 'swap'
-            : 'home'
+          : 'home'
 
   return (
     <GuardShell
@@ -967,13 +964,13 @@ export default function GuardHome() {
 
           {!userIsOnShift && (
             <div className="shrink-0 rounded-[12px] bg-[#DCEEFF] border-2 border-[#93C5FD] px-3 py-2 flex items-center justify-between gap-2 text-xs font-semibold text-[#0B1F3A]">
-              <span>You are off shift. New entries require an active shift.</span>
+              <span>You are off shift. Contact your secretary for shift access.</span>
               <button
                 type="button"
                 onClick={() => handleSelectNav('shifts')}
-                className="shrink-0 rounded-[8px] bg-[#38BDF8] text-[#0B1F3A] px-2.5 py-1 font-bold"
+                className="shrink-0 rounded-[8px] bg-white border border-[#93C5FD] text-[#0B1F3A] px-2.5 py-1 font-bold"
               >
-                Set Shift
+                My Shift
               </button>
             </div>
           )}
@@ -1314,24 +1311,85 @@ export default function GuardHome() {
         />
       )}
 
-      {/* VIEW: SHIFTS / COVER-SWAP (Step 6 splits & styles GuardShiftControls) */}
-      {(view === 'shifts' || view === 'swap') && (
+      {/* VIEW: MY ASSIGNED SHIFT (Read-only — guards cannot choose, change or swap shifts) */}
+      {view === 'shifts' && (
         <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3 pr-0.5">
+          <div className="shrink-0 flex items-center justify-between gap-2">
+            <h2 className="text-[18px] font-bold text-[#0B1F3A]">My Assigned Shift</h2>
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              className="rounded-[10px] border-2 border-[#16a34a] bg-[#16a34a] px-3 py-1 text-xs font-bold text-white hover:brightness-95 active:scale-95 transition"
+            >
+              ↻ Refresh
+            </button>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2.5 pr-0.5">
             {shiftsError && (
-              <p role="alert" className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]">
+              <p
+                role="alert"
+                className="rounded-[12px] bg-red-50 border border-red-400 px-3 py-2 text-xs font-semibold text-[#c62828]"
+              >
                 {shiftsError}
               </p>
             )}
-            <GuardShiftControls
-              societyId={userSocietyId}
-              userId={user?.id}
-              shifts={shifts}
-              shiftsLoading={shiftsLoading}
-              onShiftChanged={handleRefreshAll}
-              section={view === 'swap' ? 'swap' : 'shift'}
-            />
+
+            <div className="rounded-[14px] bg-[#DCEEFF] border border-[#93C5FD] p-3 flex flex-col gap-2">
+              <p className="flex items-center gap-2 text-sm font-bold text-[#0B1F3A]">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-2.5 w-2.5 rounded-full shrink-0 ${
+                    userIsOnShift ? 'bg-[#16a34a]' : 'bg-amber-500'
+                  }`}
+                />
+                <span>{userIsOnShift ? 'You are on shift' : 'You are off shift'}</span>
+              </p>
+              {shiftsLoading ? (
+                <p className="text-sm text-[#0B1F3A]/75">Loading assigned shift…</p>
+              ) : shifts.length === 0 ? (
+                <p className="text-sm text-[#0B1F3A]/75">
+                  No shift assigned yet. Please contact your secretary.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {shifts.map((shift) => (
+                    <li
+                      key={shift.id}
+                      className="rounded-[10px] bg-white border border-[#93C5FD] p-3 text-xs flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <strong className="text-sm text-[#0B1F3A]">{shift.gateName}</strong>
+                        <span className="inline-flex items-center gap-1 font-bold text-[#0B1F3A]">
+                          <span
+                            className={`inline-block w-2 h-2 rounded-full ${
+                              shift.isActive ? 'bg-[#16a34a]' : 'bg-slate-400'
+                            }`}
+                          />
+                          {shift.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </div>
+                      <p className="text-[#0B1F3A]/85 font-medium">
+                        {shift.shiftStartTime && shift.shiftEndTime
+                          ? `${shift.shiftStartTime} – ${shift.shiftEndTime} IST (Daily)`
+                          : shift.shiftStart && shift.shiftEnd
+                            ? `${shift.shiftStart} – ${shift.shiftEnd}`
+                            : 'Timing not set'}
+                      </p>
+                      {shift.changeNote && (
+                        <p className="text-[#0284C7]">{shift.changeNote}</p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <p className="text-xs text-[#0B1F3A]/70 px-1">
+              Shift assignments, changes, and cover access are managed by your society secretary.
+            </p>
           </div>
+
           <button
             type="button"
             onClick={() => handleSelectNav('home')}

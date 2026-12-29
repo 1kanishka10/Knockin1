@@ -82,8 +82,6 @@ export default function GuardShell({
       navigate('/guard', { state: { view: 'live' } })
     } else if (target === 'shifts') {
       navigate('/guard', { state: { view: 'shifts' } })
-    } else if (target === 'swap') {
-      navigate('/guard', { state: { view: 'swap' } })
     } else {
       navigate('/guard', { state: { view: 'home' } })
     }
@@ -105,8 +103,7 @@ export default function GuardShell({
     { id: 'home', label: 'Home' },
     { id: 'saved', label: 'Saved Visitors' },
     { id: 'live', label: 'Live Gate Visits' },
-    { id: 'shifts', label: 'Set or Change My Shift' },
-    { id: 'swap', label: 'Cover / Swap Shift' },
+    { id: 'shifts', label: 'My Shift' },
   ]
 
   return (
