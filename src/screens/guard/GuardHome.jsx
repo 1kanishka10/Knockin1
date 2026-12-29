@@ -608,25 +608,15 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) setSavedListening(true)
     }
-    recognition.onresult = async (event) => {
-      const raw = event.results?.[0]?.[0]?.transcript || ''
-      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+    recognition.onresult = (event) => {
+      const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
       if (!mountedRef.current) return
-      if (digits) {
+      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+      const looksLikePhone = digits.length >= 6 && !/[a-zA-Z\u0900-\u097F]{3,}/.test(raw)
+      if (looksLikePhone) {
         setSavedSearch(digits)
-        if (digits.length === 10 && userSocietyId) {
-          try {
-            const { visitors } = await findVisitor({ societyId: userSocietyId, query: digits })
-            const exact = matchVisitorByPhone(visitors, digits)
-            if (exact && mountedRef.current) {
-              navigate(`/guard/visitor/${exact.id}`)
-            }
-          } catch {
-            // Leave search query visible so list loads normally.
-          }
-        }
       } else {
-        setSavedSearch(raw.trim())
+        setSavedSearch(raw)
       }
     }
     recognition.onerror = (event) => {
@@ -1161,13 +1151,19 @@ export default function GuardHome() {
           <button
             type="button"
             onClick={handleSpeakSavedPhone}
-            className={`shrink-0 w-full rounded-[12px] border-2 py-2.5 px-4 text-[15px] font-semibold transition ${
+            aria-label={savedListening ? 'Stop Listening' : 'Speak Name or Phone Number'}
+            className={`shrink-0 w-full rounded-[14px] border-2 py-2.5 px-4 flex items-center justify-center gap-2.5 text-[15px] font-semibold text-white transition active:scale-[0.99] ${
               savedListening
-                ? 'bg-[#0284C7] border-[#0284C7] text-white'
-                : 'bg-[#DCEEFF] border-[#93C5FD] text-[#0B1F3A]'
+                ? 'bg-[#0284C7] border-[#38BDF8] shadow-[0_0_0_2px_#38BDF8]'
+                : 'bg-[#0B1F3A] border-[#93C5FD] shadow-[0_4px_12px_rgba(11,31,58,0.22)]'
             }`}
           >
-            {savedListening ? 'Listening… Tap to Stop' : '🎤 Speak Phone Number'}
+            {savedListening ? (
+              <StopGlyph className="w-6 h-6 shrink-0" />
+            ) : (
+              <MicGlyph className="w-6 h-7 shrink-0" />
+            )}
+            <span>{savedListening ? 'Listening… Tap to Stop' : 'Speak Name or Phone'}</span>
           </button>
         </main>
       )}
