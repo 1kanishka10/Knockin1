@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import GuardShell from '../../components/guard/GuardShell.jsx'
 import { formatShortDateTime } from '../../components/guard/guardHelpers.js'
-import { GuardShieldIcon, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
+import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import {
@@ -22,10 +22,9 @@ const SIMULATED_OTP = '123456'
 
 function getShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function VisitorProfile() {
@@ -358,8 +357,10 @@ export default function VisitorProfile() {
                         <span className="font-bold text-sm text-[#0B1F3A] truncate">
                           {item.name}
                         </span>
-                        {itemShield && (
+                        {itemShield === 'green' || itemShield === 'gold' ? (
                           <GuardShieldIcon variant={itemShield} className="w-4 h-[18px] shrink-0" />
+                        ) : (
+                          <PendingStatusBadge />
                         )}
                       </div>
                       <p className="text-xs text-[#0B1F3A]/75 truncate">
@@ -428,8 +429,10 @@ export default function VisitorProfile() {
                       <h2 className="text-lg font-bold text-[#0B1F3A] truncate">
                         {visitor.name}
                       </h2>
-                      {shieldVariant && (
+                      {shieldVariant === 'green' || shieldVariant === 'gold' ? (
                         <GuardShieldIcon variant={shieldVariant} className="w-5 h-6 shrink-0" />
+                      ) : (
+                        <PendingStatusBadge />
                       )}
                     </div>
                     <p className="text-xs font-medium text-[#0B1F3A]/80">

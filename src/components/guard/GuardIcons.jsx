@@ -56,6 +56,30 @@ export function GuardShieldIcon({ variant = 'green', className = 'w-7 h-8 shrink
   )
 }
 
+export function PendingStatusBadge({ className = '' }) {
+  return (
+    <span
+      className={`shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700 ${className}`}
+      aria-label="Pending"
+    >
+      <svg
+        className="w-3 h-3 text-slate-500 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+      <span>Pending</span>
+    </span>
+  )
+}
+
 export function KnockinShieldMark({ className = 'w-7 h-8' }) {
   return (
     <span

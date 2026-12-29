@@ -9,6 +9,7 @@ import GuardShell from '../../components/guard/GuardShell.jsx'
 import {
   GuardShieldIcon,
   MicGlyph,
+  PendingStatusBadge,
   StopGlyph,
 } from '../../components/guard/GuardIcons.jsx'
 import {
@@ -51,10 +52,9 @@ const SILENCE_AUTO_STOP_MS = 1800
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function GuardHome() {
@@ -1126,7 +1126,11 @@ export default function GuardHome() {
                         <span className="font-bold text-sm text-[#0B1F3A] truncate">
                           {visitor.name}
                         </span>
-                        {shield && <GuardShieldIcon variant={shield} className="w-4 h-[18px] shrink-0" />}
+                        {shield === 'green' || shield === 'gold' ? (
+                          <GuardShieldIcon variant={shield} className="w-4 h-[18px] shrink-0" />
+                        ) : (
+                          <PendingStatusBadge />
+                        )}
                       </div>
                       <p className="text-xs text-[#0B1F3A]/75 truncate">
                         {visitor.occupation || visitor.purpose || 'Visitor'} ·{' '}
@@ -1182,7 +1186,9 @@ export default function GuardHome() {
             />
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-bold text-[#0B1F3A]">{matchedVisitor.name}</h2>
-              {getVisitorShieldVariant(matchedVisitor) && (
+              {getVisitorShieldVariant(matchedVisitor) === 'pending' ? (
+                <PendingStatusBadge />
+              ) : (
                 <GuardShieldIcon
                   variant={getVisitorShieldVariant(matchedVisitor)}
                   className="w-5 h-6"

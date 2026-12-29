@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import VisitorPhoto from '../VisitorPhoto.jsx'
 import { formatShortDateTime } from './guardHelpers.js'
-import { GuardShieldIcon, PhoneGlyph } from './GuardIcons.jsx'
+import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from './GuardIcons.jsx'
 
 function getHouseChipClass(status) {
   switch (status) {
@@ -165,11 +165,11 @@ export default function GuardLiveVisitsStep({
               ? Boolean(visit.visitorOtpVerified)
               : (visit.houses || []).some((h) => h.status === 'approved')
             const shieldVariant =
-              visit.visitorOtpVerified && (visit.gateStatus === 'in' || isApproved)
+              isApproved && visit.visitorOtpVerified
                 ? 'green'
                 : isApproved
                   ? 'gold'
-                  : null
+                  : 'pending'
             const shieldTitle =
               shieldVariant === 'green' ? 'Verified' : 'Resident approved'
             const residents = residentsByVisit[visit.id]
@@ -206,16 +206,14 @@ export default function GuardLiveVisitsStep({
                     </p>
                   </div>
 
-                  {shieldVariant ? (
+                  {shieldVariant === 'green' || shieldVariant === 'gold' ? (
                     <GuardShieldIcon
                       variant={shieldVariant}
                       className="w-6 h-7 shrink-0"
                       title={shieldTitle}
                     />
                   ) : (
-                    <span className="shrink-0 rounded-full bg-[#DCEEFF] border border-[#93C5FD] px-2 py-0.5 text-[10px] font-bold text-[#0B1F3A] capitalize">
-                      {visit.gateStatus}
-                    </span>
+                    <PendingStatusBadge />
                   )}
                 </div>
 
