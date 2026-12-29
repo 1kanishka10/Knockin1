@@ -86,7 +86,7 @@ function mapVisitHouseRow(row, houseMap) {
   }
 }
 
-async function hydrateVisits(client, visitRows, { houseId = null } = {}) {
+async function hydrateVisits(client, visitRows, { houseId = null, includeGeneral = false } = {}) {
   if (!visitRows || visitRows.length === 0) {
     return []
   }
@@ -170,7 +170,10 @@ async function hydrateVisits(client, visitRows, { houseId = null } = {}) {
   })
 
   if (houseId) {
-    return hydrated.filter((v) => v.houses.some((h) => h.houseId === houseId))
+    return hydrated.filter((v) => {
+      if (includeGeneral && v.visitType === 'general') return true
+      return v.houses.some((h) => h.houseId === houseId)
+    })
   }
 
   return hydrated
@@ -371,14 +374,24 @@ export async function markOut({ visitId }) {
  * List visits scoped by RLS (guard sees society visits on shift; resident sees last 7 days
  * for their flat and general visits).
  */
-export async function listVisits({ societyId, houseId = null, visitType = null, gateStatus = null } = {}) {
+export async function listVisits({
+  societyId,
+  houseId = null,
+  includeGeneral = false,
+  visitType = null,
+  gateStatus = null,
+  limit = 50,
+  offset = 0,
+} = {}) {
   const client = requireSupabase()
+  const safeLimit = Math.max(1, Math.min(200, Number(limit) || 50))
+  const safeOffset = Math.max(0, Number(offset) || 0)
 
   let query = client
     .from('visits')
     .select(VISIT_SELECT)
     .order('created_at', { ascending: false })
-    .limit(50)
+    .range(safeOffset, safeOffset + safeLimit - 1)
 
   if (societyId) {
     query = query.eq('society_id', societyId)
@@ -395,8 +408,9 @@ export async function listVisits({ societyId, houseId = null, visitType = null, 
     throw new Error(formatVisitError(error, 'Could not load visits.'))
   }
 
-  const visits = await hydrateVisits(client, visitRows || [], { houseId })
-  return { visits }
+  const rawCount = (visitRows || []).length
+  const visits = await hydrateVisits(client, visitRows || [], { houseId, includeGeneral })
+  return { visits, hasMore: rawCount === safeLimit, nextOffset: safeOffset + rawCount }
 }
 
 /**

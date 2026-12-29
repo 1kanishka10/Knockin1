@@ -13,7 +13,7 @@ export default function LanguageToggle() {
     <div
       role="group"
       aria-label="Language"
-      className="fixed top-3 right-3 z-50 inline-flex items-center rounded-full bg-white/95 p-1 shadow-lg shadow-[#0B1F3A]/20 ring-2 ring-[#7DD3FC]/70 backdrop-blur"
+      className="absolute top-3 right-3 z-50 inline-flex items-center rounded-full bg-white/95 p-1 shadow-lg shadow-[#0B1F3A]/20 ring-2 ring-[#7DD3FC]/70 backdrop-blur"
     >
       <button
         type="button"
