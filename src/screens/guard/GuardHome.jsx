@@ -677,7 +677,7 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) setSavedListening(true)
     }
-    recognition.onresult = (event) => {
+         recognition.onresult = async (event) => {
       const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
       if (!mountedRef.current) return
       const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
