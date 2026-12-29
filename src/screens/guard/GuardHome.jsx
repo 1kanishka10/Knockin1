@@ -1015,21 +1015,21 @@ export default function GuardHome() {
                     : 'Tap Mic & Speak'}
               </span>
             </button>
-
-            {userIsOnShift && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMatchedVisitor(null)
-                  setReusingMatchedPhoto(false)
-                  setView('camera')
-                }}
-                className="text-xs font-semibold text-[#0B1F3A]/80 underline underline-offset-2 hover:text-[#0B1F3A]"
-              >
-                Skip Voice & Enter Manually
-              </button>
-            )}
           </div>
+
+          {userIsOnShift && (
+            <button
+              type="button"
+              onClick={() => {
+                setMatchedVisitor(null)
+                setReusingMatchedPhoto(false)
+                setView('camera')
+              }}
+              className="shrink-0 self-center rounded-[12px] border-2 border-[#FFD700] bg-[#FFD700] px-5 py-2.5 text-sm font-bold text-[#0B1F3A] shadow-sm hover:brightness-95 active:scale-[0.98] transition"
+            >
+              Skip Voice & Enter Manually
+            </button>
+          )}
 
           <div className="shrink-0 flex items-center gap-2.5">
             <div
