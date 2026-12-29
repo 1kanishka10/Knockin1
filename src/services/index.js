@@ -14,6 +14,13 @@ export {
   removeGuardShift,
   getMyGuardShifts,
   getOnShiftGuards,
+  setMyGuardShift,
+  listSocietyGuards,
+  listGuardShiftRequests,
+  requestShiftCoverOrSwap,
+  respondShiftRequest,
+  getSocietyShiftConfig,
+  setSocietyShiftCount,
 } from './society.js'
 export { parseVoice } from './voice.js'
 export {

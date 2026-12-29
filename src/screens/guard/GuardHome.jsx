@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import LiveCamera from '../../components/LiveCamera.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
@@ -42,16 +43,6 @@ function getInitialReadAloudPreference() {
     // Ignore storage errors.
   }
   return true
-}
-
-function formatShiftTime(shift) {
-  if (shift.shiftStartTime && shift.shiftEndTime) {
-    return `${shift.shiftStartTime} - ${shift.shiftEndTime} IST (daily)`
-  }
-  if (shift.shiftStart && shift.shiftEnd) {
-    return `${shift.shiftStart} to ${shift.shiftEnd}`
-  }
-  return 'Not set'
 }
 
 function formatDestination(visitType, houses) {
@@ -360,12 +351,13 @@ export default function GuardHome() {
     }
   }, [])
 
+  const userIsApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const userIsOnShift = Boolean(user?.isOnShift)
   const userSocietyId = user?.societyId || null
 
   const loadVisits = useCallback(
     async ({ silent = false } = {}) => {
-      if (!userIsOnShift || !userSocietyId) return
+      if (!userIsApprovedGuard || !userSocietyId) return
       if (!silent) setVisitsLoading(true)
       try {
         const { visits: rows } = await listVisits({ societyId: userSocietyId })
@@ -383,11 +375,11 @@ export default function GuardHome() {
         }
       }
     },
-    [userIsOnShift, userSocietyId],
+    [userIsApprovedGuard, userSocietyId],
   )
 
   useEffect(() => {
-    if (!userIsOnShift || !userSocietyId) return undefined
+    if (!userIsApprovedGuard || !userSocietyId) return undefined
 
     let cancelled = false
     listVisits({ societyId: userSocietyId })
@@ -421,7 +413,7 @@ export default function GuardHome() {
       cancelled = true
       subscription.unsubscribe()
     }
-  }, [userIsOnShift, userSocietyId, loadVisits])
+  }, [userIsApprovedGuard, userSocietyId, loadVisits])
 
   async function handleRefresh() {
     setRefreshing(true)
@@ -1239,7 +1231,7 @@ export default function GuardHome() {
           </p>
         )}
 
-        {visit.gateStatus === 'waiting' && (
+        {userIsOnShift && visit.gateStatus === 'waiting' && (
           <>
             <p className="rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-3.5 py-2.5 text-base font-semibold text-[#0B1F3A]">
               {decision.note}
@@ -1256,7 +1248,7 @@ export default function GuardHome() {
           </>
         )}
 
-        {visit.gateStatus === 'in' && (
+        {userIsOnShift && visit.gateStatus === 'in' && (
           <button
             type="button"
             onClick={() => handleMarkOut(visit)}
@@ -1311,7 +1303,7 @@ export default function GuardHome() {
           ) : (
             <p className="inline-flex self-start items-center gap-2 rounded-full bg-white/15 border border-[#BAE6FD]/40 px-4 py-2 text-lg font-bold text-white">
               <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#BAE6FD]" />
-              You are off shift
+              You are off shift (read-only)
             </p>
           )}
         </div>
@@ -1996,10 +1988,14 @@ export default function GuardHome() {
                 </button>
               </section>
             )}
+          </>
+        )}
 
+        {userIsApprovedGuard && (
+          <>
             <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
               <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                Saved Visitors
+                Saved Visitors{!userIsOnShift ? ' (Read-only)' : ''}
               </h2>
               <form onSubmit={handleProfileSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
                 <input
@@ -2036,8 +2032,13 @@ export default function GuardHome() {
 
             <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
               <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-                Live Gate Visits
+                {userIsOnShift ? 'Live Gate Visits' : 'All Gate Visits (Read-only)'}
               </h2>
+              {!userIsOnShift && (
+                <p className="rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-3.5 py-2.5 text-base font-semibold text-[#0B1F3A]">
+                  Showing all flat and general visits. You can view details only while off shift.
+                </p>
+              )}
               {visitsNotice && (
                 <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
                   {visitsNotice}
@@ -2066,12 +2067,24 @@ export default function GuardHome() {
                       key={visit.id}
                       className="rounded-2xl bg-white border-2 border-[#BAE6FD] p-4 sm:p-5 flex flex-col gap-2.5 shadow-sm"
                     >
-                      <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
-                        <strong>{visit.visitorName}</strong> — {visit.purpose}
-                      </p>
-                      <p className="text-base font-medium text-[#334E6F]">
-                        Phone: {visit.visitorPhone} | {formatDateTime(visit.createdAt)}
-                      </p>
+                      <div className="flex gap-3.5 items-start">
+                        {visit.visitorPhotoPath && (
+                          <VisitorPhoto
+                            path={visit.visitorPhotoPath}
+                            alt={visit.visitorName}
+                            className="w-16 h-16 object-cover rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1 flex flex-col gap-1">
+                          <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
+                            <strong>{visit.visitorName}</strong> — {visit.purpose}
+                          </p>
+                          <p className="text-base font-medium text-[#334E6F]">
+                            Phone: {visit.visitorPhone || 'Not provided'} |{' '}
+                            {formatDateTime(visit.createdAt)}
+                          </p>
+                        </div>
+                      </div>
                       {renderVisitControls(visit)}
                     </li>
                   ))}
@@ -2090,35 +2103,13 @@ export default function GuardHome() {
           </>
         )}
 
-        <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
-          <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-            Your shifts
-          </h2>
-          {shiftsLoading ? (
-            <p className="text-lg font-medium text-[#334E6F]">Loading your shifts...</p>
-          ) : shifts.length === 0 ? (
-            <p className="text-lg font-medium text-[#334E6F]">No shifts assigned yet.</p>
-          ) : (
-            <ul className="flex flex-col gap-3">
-              {shifts.map((shift) => (
-                <li
-                  key={shift.id}
-                  className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1"
-                >
-                  <p className="text-xl font-extrabold text-[#0B1F3A]">
-                    <strong>{shift.gateName}</strong>
-                  </p>
-                  <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                    {formatShiftTime(shift)}
-                  </p>
-                  <p className="text-base font-bold text-[#0B1F3A]">
-                    Active: {shift.isActive ? 'Yes' : 'No'}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <GuardShiftControls
+          societyId={userSocietyId}
+          userId={user?.id}
+          shifts={shifts}
+          shiftsLoading={shiftsLoading}
+          onShiftChanged={handleRefresh}
+        />
 
         {shiftsError && (
           <p

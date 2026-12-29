@@ -55,6 +55,7 @@ export default function VisitorProfile() {
   const navigate = useNavigate()
   const { user } = useAuth()
 
+  const isApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const isOnShift = Boolean(user?.isOnShift)
   const societyId = user?.societyId || null
 
@@ -82,7 +83,7 @@ export default function VisitorProfile() {
 
   const loadSearch = useCallback(
     async (queryText) => {
-      if (!isOnShift || !societyId) return
+      if (!isApprovedGuard || !societyId) return
       setSearchLoading(true)
       setSearchError(null)
       try {
@@ -94,11 +95,11 @@ export default function VisitorProfile() {
         setSearchLoading(false)
       }
     },
-    [isOnShift, societyId],
+    [isApprovedGuard, societyId],
   )
 
   const loadProfile = useCallback(async () => {
-    if (!isOnShift || !visitorId) return
+    if (!isApprovedGuard || !visitorId) return
     setProfileLoading(true)
     setProfileError(null)
     try {
@@ -109,7 +110,7 @@ export default function VisitorProfile() {
         setProfileError('Saved visitor profile not found.')
         return
       }
-      if (loaded.verifiedHouses.length > 0) {
+      if (isOnShift && loaded.verifiedHouses.length > 0) {
         const { residents: rows } = await listVerifiedResidents({ visitorId: loaded.id })
         setResidents(rows)
       } else {
@@ -120,10 +121,10 @@ export default function VisitorProfile() {
     } finally {
       setProfileLoading(false)
     }
-  }, [isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId])
 
   useEffect(() => {
-    if (!isOnShift || visitorId || !societyId) return undefined
+    if (!isApprovedGuard || visitorId || !societyId) return undefined
     let cancelled = false
 
     const timer = setTimeout(() => {
@@ -146,10 +147,10 @@ export default function VisitorProfile() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [isOnShift, visitorId, societyId, searchQuery])
+  }, [isApprovedGuard, visitorId, societyId, searchQuery])
 
   useEffect(() => {
-    if (!isOnShift || !visitorId) return undefined
+    if (!isApprovedGuard || !visitorId) return undefined
     let cancelled = false
 
     getVisitorProfile({ visitorId })
@@ -167,7 +168,7 @@ export default function VisitorProfile() {
           return
         }
         setProfileError(null)
-        if (loaded.verifiedHouses.length > 0) {
+        if (isOnShift && loaded.verifiedHouses.length > 0) {
           const { residents: rows } = await listVerifiedResidents({ visitorId: loaded.id })
           if (!cancelled) setResidents(rows)
         } else {
@@ -186,7 +187,7 @@ export default function VisitorProfile() {
     return () => {
       cancelled = true
     }
-  }, [isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId])
 
   async function handleReturnIn() {
     if (!visitor || !societyId) return
@@ -339,11 +340,13 @@ export default function VisitorProfile() {
       </header>
 
       <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
-        {!isOnShift ? (
-          <p className="rounded-2xl bg-white border-2 border-[#BAE6FD] px-5 py-6 text-center text-xl font-bold text-[#0B1F3A] shadow-lg shadow-[#0B1F3A]/8">
-            You are off shift
+        {!isOnShift && (
+          <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3.5 text-center text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm">
+            Off shift — read-only view. Start or update your shift from Guard Home to make changes.
           </p>
-        ) : !visitorId ? (
+        )}
+
+        {!visitorId ? (
           <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
             <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
               Saved Visitor Profiles
@@ -504,40 +507,42 @@ export default function VisitorProfile() {
                     )}
                   </div>
 
-                  {isInside ? (
-                    <button
-                      type="button"
-                      onClick={handleMarkOut}
-                      disabled={actionBusy}
-                      className="min-h-16 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {actionBusy ? 'Updating...' : 'OUT'}
-                    </button>
-                  ) : canReturnInHouses || canReturnInGeneral ? (
-                    <button
-                      type="button"
-                      onClick={handleReturnIn}
-                      disabled={actionBusy}
-                      className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {actionBusy ? 'Updating...' : 'IN'}
-                    </button>
-                  ) : visitor.isGeneralVisitor && !visitor.otpVerified ? (
-                    <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
-                      Verify OTP below before marking this general visitor IN.
-                    </p>
-                  ) : (
-                    <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
-                      No flat has accepted this visitor yet. Create a first-time visit request from{' '}
-                      <Link to="/guard" className="font-extrabold underline decoration-2">
-                        Guard Home
-                      </Link>
-                      .
-                    </p>
+                  {isOnShift && (
+                    isInside ? (
+                      <button
+                        type="button"
+                        onClick={handleMarkOut}
+                        disabled={actionBusy}
+                        className="min-h-16 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {actionBusy ? 'Updating...' : 'OUT'}
+                      </button>
+                    ) : canReturnInHouses || canReturnInGeneral ? (
+                      <button
+                        type="button"
+                        onClick={handleReturnIn}
+                        disabled={actionBusy}
+                        className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-2xl font-extrabold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {actionBusy ? 'Updating...' : 'IN'}
+                      </button>
+                    ) : visitor.isGeneralVisitor && !visitor.otpVerified ? (
+                      <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
+                        Verify OTP below before marking this general visitor IN.
+                      </p>
+                    ) : (
+                      <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
+                        No flat has accepted this visitor yet. Create a first-time visit request from{' '}
+                        <Link to="/guard" className="font-extrabold underline decoration-2">
+                          Guard Home
+                        </Link>
+                        .
+                      </p>
+                    )
                   )}
                 </div>
 
-                {!visitor.otpVerified && (
+                {isOnShift && !visitor.otpVerified && (
                   <div className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3">
                     {!showOtpForm ? (
                       <button
@@ -639,6 +644,7 @@ export default function VisitorProfile() {
                   </div>
                 )}
 
+                {isOnShift && (
                 <div className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3">
                   {!confirmRemove ? (
                     <button
@@ -675,6 +681,7 @@ export default function VisitorProfile() {
                     </div>
                   )}
                 </div>
+                )}
               </>
             )}
           </section>
