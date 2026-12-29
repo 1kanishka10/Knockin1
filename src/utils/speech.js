@@ -356,7 +356,7 @@ export function stopSpeaking() {
  * Speak text aloud using browser SpeechSynthesis. Resolves cleanly even if
  * synthesis is unsupported or interrupted so UI flow is never blocked.
  */
-export function speakText(text, lang = 'en-IN', rate = 1.2) {
+export function speakText(text, lang = 'en-IN', rate = 1.0) {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) {
       resolve(false)

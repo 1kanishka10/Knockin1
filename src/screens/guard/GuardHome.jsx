@@ -384,7 +384,7 @@ export default function GuardHome() {
       const prompt = buildMissingPrompt(missing, activeLang)
       setStatusMessage(prompt)
       setVoiceError(null)
-      speakText(prompt, activeLang, 1.05)
+      speakText(prompt, activeLang, 0.95)
       return false
     }
 
@@ -685,7 +685,7 @@ export default function GuardHome() {
       houses,
     })
     setSpeaking(true)
-    speakText(text, lang, 1.1).finally(() => {
+    speakText(text, lang, 0.98).finally(() => {
       if (mountedRef.current) setSpeaking(false)
     })
   }
@@ -719,7 +719,7 @@ export default function GuardHome() {
     setOtpError(null)
     setView('otp')
     const otpPrompt = speakerLang === 'hi-IN' ? 'कृपया OTP बताइए' : 'Please tell the OTP'
-    speakText(otpPrompt, speakerLang, 1.05)
+    speakText(otpPrompt, speakerLang, 0.95)
   }
 
   function handleStartOtpSpeech() {
