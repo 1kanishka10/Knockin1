@@ -163,17 +163,31 @@ export default function GuardLiveVisitsStep({
             const decision = getVisitDecision(visit, t)
             const busy = actionVisitId === visit.id
             const isGeneral = visit.visitType === 'general'
+            const houses = visit.houses || []
             const isApproved = isGeneral
               ? Boolean(visit.visitorOtpVerified)
-              : (visit.houses || []).some((h) => h.status === 'approved')
+              : houses.some((h) => h.status === 'approved')
+            const allDeclined =
+              !isGeneral &&
+              !isApproved &&
+              houses.length > 0 &&
+              houses.every((h) => h.status === 'rejected' || h.status === 'unexpected')
             const shieldVariant =
               isApproved && visit.visitorOtpVerified
                 ? 'green'
                 : isApproved
                   ? 'gold'
-                  : 'pending'
+                  : allDeclined
+                    ? 'declined'
+                    : 'pending'
             const shieldTitle =
-              shieldVariant === 'green' ? t('gui.shieldVerified') : t('gui.shieldApproved')
+              shieldVariant === 'green'
+                ? t('gui.shieldVerified')
+                : shieldVariant === 'gold'
+                  ? t('gui.shieldApproved')
+                  : shieldVariant === 'declined'
+                    ? t('gui.shieldDeclined')
+                    : t('gui.shieldPending')
             const residents = residentsByVisit[visit.id]
 
             return (
@@ -220,7 +234,7 @@ export default function GuardLiveVisitsStep({
                       title={shieldTitle}
                     />
                   ) : (
-                    <PendingStatusBadge />
+                    <PendingStatusBadge declined={shieldVariant === 'declined'} />
                   )}
                 </div>
 

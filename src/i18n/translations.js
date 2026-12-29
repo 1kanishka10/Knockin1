@@ -714,6 +714,7 @@ export const TRANSLATIONS = {
     'gui.shieldVerified': 'Verified',
     'gui.shieldApproved': 'Resident approved',
     'gui.shieldPending': 'Pending',
+    'gui.shieldDeclined': 'Declined',
   },
 
   hi: {
@@ -1431,6 +1432,7 @@ export const TRANSLATIONS = {
     'gui.shieldVerified': 'सत्यापित',
     'gui.shieldApproved': 'निवासी द्वारा मंज़ूर',
     'gui.shieldPending': 'बाकी',
+    'gui.shieldDeclined': 'अस्वीकृत',
   },
 }
 
