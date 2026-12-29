@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import ShareSocietyCode from '../../components/ShareSocietyCode.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import { getSignedPhotoUrl, listJoinRequests, respondToJoin } from '../../services/index.js'
 
 function MemberPhoto({ path, alt }) {
@@ -35,6 +36,7 @@ function MemberPhoto({ path, alt }) {
 
 export default function JoinRequests() {
   const { user } = useAuth()
+  const { t, trErr } = useLanguage()
   const societyId = user?.societyId
   const [statusFilter, setStatusFilter] = useState('pending')
   const [requests, setRequests] = useState([])
@@ -55,7 +57,7 @@ export default function JoinRequests() {
       })
       setRequests(result.requests)
     } catch (err) {
-      setError(err?.message || 'Could not load join requests.')
+      setError({ raw: err?.message, fallback: 'secJoin.errLoad' })
     } finally {
       setLoading(false)
     }
@@ -76,7 +78,7 @@ export default function JoinRequests() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.message || 'Could not load join requests.')
+          setError({ raw: err?.message, fallback: 'secJoin.errLoad' })
         }
       })
       .finally(() => {
@@ -100,11 +102,13 @@ export default function JoinRequests() {
         decision,
         note: notes[requestId] || null,
       })
-      setFeedback(`Request ${decision === 'approve' ? 'approved' : 'rejected'}.`)
+      setFeedback(
+        decision === 'approve' ? 'secJoin.feedbackApproved' : 'secJoin.feedbackRejected',
+      )
       setNotes((prev) => ({ ...prev, [requestId]: '' }))
       await loadRequests()
     } catch (err) {
-      setError(err?.message || 'Could not update request.')
+      setError({ raw: err?.message, fallback: 'secJoin.errUpdate' })
     } finally {
       setActingId(null)
     }
@@ -131,13 +135,13 @@ export default function JoinRequests() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              Join Requests
+              {t('secJoin.title')}
             </h1>
           </div>
 
           {user?.societyName && (
             <p className="self-start rounded-full bg-white/15 border border-[#7DD3FC]/40 px-4 py-1.5 text-base sm:text-lg font-semibold text-white">
-              Society: {user.societyName}
+              {t('common.society')}: {user.societyName}
             </p>
           )}
         </div>
@@ -153,7 +157,7 @@ export default function JoinRequests() {
             to="/secretary/guard-shifts"
             className="flex min-h-14 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
           >
-            Guard Shifts
+            {t('secJoin.guardShifts')}
           </Link>
           <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
             <SignOutButton />
@@ -162,17 +166,19 @@ export default function JoinRequests() {
 
         <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
           <label className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <span className="text-lg font-bold text-[#0B1F3A] shrink-0">Status:</span>
+            <span className="text-lg font-bold text-[#0B1F3A] shrink-0">
+              {t('secJoin.statusLabel')}
+            </span>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               disabled={loading}
               className="min-h-14 flex-1 rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
             >
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="all">All</option>
+              <option value="pending">{t('status.pending')}</option>
+              <option value="approved">{t('status.approved')}</option>
+              <option value="rejected">{t('status.rejected')}</option>
+              <option value="all">{t('status.all')}</option>
             </select>
             <button
               type="button"
@@ -180,13 +186,13 @@ export default function JoinRequests() {
               disabled={loading}
               className="min-h-14 rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Refresh
+              {t('common.refresh')}
             </button>
           </label>
 
           {feedback && (
             <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]">
-              {feedback}
+              {t(feedback)}
             </p>
           )}
           {error && (
@@ -194,17 +200,19 @@ export default function JoinRequests() {
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
             >
-              {error}
+              {trErr(error.raw, error.fallback)}
             </p>
           )}
 
           {loading ? (
             <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              Loading join requests...
+              {t('secJoin.loading')}
             </p>
           ) : requests.length === 0 ? (
             <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              No {statusFilter === 'all' ? '' : `${statusFilter} `}requests found.
+              {statusFilter === 'all'
+                ? t('secJoin.empty')
+                : t('secJoin.emptyFiltered', { status: t(`status.${statusFilter}`) })}
             </p>
           ) : (
             <ul className="flex flex-col gap-4">
@@ -222,26 +230,28 @@ export default function JoinRequests() {
                         <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
                           <strong>{req.name}</strong>
                         </p>
-                        <p className="text-base font-bold text-[#0284C7] capitalize">
-                          ({req.requestedRole}) — {req.status}
+                        <p className="text-base font-bold text-[#0284C7]">
+                          ({t(`role.${req.requestedRole}`)}) — {t(`status.${req.status}`)}
                         </p>
                         {req.phone && (
                           <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                            Phone: {req.phone}
+                            {t('common.phone')}: {req.phone}
                           </p>
                         )}
                         {req.block && req.flat && (
                           <p className="text-base sm:text-lg font-semibold text-[#0B1F3A]">
-                            Flat: {req.block}-{req.flat}
+                            {t('common.flat')}: {req.block}-{req.flat}
                           </p>
                         )}
                         {req.residentsCount != null && (
                           <p className="text-base font-medium text-[#334E6F]">
-                            Residents count: {req.residentsCount}
+                            {t('secJoin.residentsCount', { count: req.residentsCount })}
                           </p>
                         )}
                         {req.note && (
-                          <p className="text-base font-medium text-[#0B1F3A]">Note: {req.note}</p>
+                          <p className="text-base font-medium text-[#0B1F3A]">
+                            {t('common.note')}: {req.note}
+                          </p>
                         )}
                       </div>
                     </div>
@@ -250,7 +260,7 @@ export default function JoinRequests() {
                       <div className="flex flex-col gap-3 pt-1">
                         <input
                           type="text"
-                          placeholder="Optional note"
+                          placeholder={t('common.optionalNote')}
                           value={notes[req.id] || ''}
                           onChange={(e) =>
                             setNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
@@ -265,7 +275,7 @@ export default function JoinRequests() {
                             disabled={isBusy || req.status === 'approved'}
                             className="min-h-14 rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-45 disabled:cursor-not-allowed"
                           >
-                            {isBusy ? 'Saving...' : 'Approve'}
+                            {isBusy ? t('common.saving') : t('secJoin.approve')}
                           </button>
                           <button
                             type="button"
@@ -273,7 +283,7 @@ export default function JoinRequests() {
                             disabled={isBusy || req.status === 'rejected'}
                             className="min-h-14 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] active:scale-[0.99] transition disabled:opacity-45 disabled:cursor-not-allowed"
                           >
-                            {isBusy ? 'Saving...' : 'Reject'}
+                            {isBusy ? t('common.saving') : t('secJoin.reject')}
                           </button>
                         </div>
                       </div>

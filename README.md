@@ -19,7 +19,7 @@ Knockin lets on-shift guards speak visitor details in Hindi/Hinglish or English,
 
 ## Features
 
-- **Phone OTP login:** Sign in with a 10-digit Indian mobile number (`+91`) using SMS OTP.
+- **Phone OTP login:** Uses Supabase Auth phone OTP (`+91` 10-digit Indian numbers, `type: 'sms'`). When an SMS provider is configured in Supabase it sends real SMS OTPs; for testing/demo without a paid SMS gateway, it uses Supabase's configured **Test Phone Numbers and OTPs** (for example, the 7 demo accounts `+919000000001`–`+919000000007` with OTP `123456`).
 - **Role-based onboarding & access:**
   - **Secretary:** Create a society, share the join code (copy or WhatsApp), view applicant photos, approve/reject join requests, and appoint approved members as guards on daily repeating shifts (`morning`, `evening`, or `night` IST).
   - **Guard:** Off-shift guards see only their own shift times. On-shift guards manage visitor entries, live gate status, and saved profiles.

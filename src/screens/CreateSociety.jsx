@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import SignOutButton from '../components/SignOutButton.jsx'
 import { useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 import { createSociety } from '../services/index.js'
 
 export default function CreateSociety() {
   const navigate = useNavigate()
   const { user, refreshUser } = useAuth()
+  const { t, trErr } = useLanguage()
 
   const [userName, setUserName] = useState(user?.name || '')
   const [name, setName] = useState('')
@@ -57,7 +59,7 @@ export default function CreateSociety() {
             />
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-            Create Society
+            {t('cs.title')}
           </h1>
         </div>
       </header>
@@ -66,13 +68,13 @@ export default function CreateSociety() {
         <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-7 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
           {user?.phone && (
             <p className="rounded-2xl bg-[#E0F2FE] border border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A] break-all">
-              Verified phone (OTP): {user.phone}
+              {t('cs.verifiedPhone', { phone: user.phone })}
             </p>
           )}
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <label className="flex flex-col gap-2">
-              <span className="text-lg font-bold text-[#0B1F3A]">Your name</span>
+              <span className="text-lg font-bold text-[#0B1F3A]">{t('cs.yourName')}</span>
               <input
                 type="text"
                 value={userName}
@@ -83,7 +85,7 @@ export default function CreateSociety() {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-lg font-bold text-[#0B1F3A]">Society name</span>
+              <span className="text-lg font-bold text-[#0B1F3A]">{t('cs.societyName')}</span>
               <input
                 type="text"
                 value={name}
@@ -94,7 +96,7 @@ export default function CreateSociety() {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-lg font-bold text-[#0B1F3A]">Society address</span>
+              <span className="text-lg font-bold text-[#0B1F3A]">{t('cs.societyAddress')}</span>
               <input
                 type="text"
                 value={address}
@@ -105,7 +107,7 @@ export default function CreateSociety() {
               />
             </label>
             <label className="flex flex-col gap-2">
-              <span className="text-lg font-bold text-[#0B1F3A]">Total flats (optional)</span>
+              <span className="text-lg font-bold text-[#0B1F3A]">{t('cs.totalFlats')}</span>
               <input
                 type="number"
                 min="0"
@@ -117,7 +119,7 @@ export default function CreateSociety() {
             </label>
             <label className="flex flex-col gap-2">
               <span className="text-lg font-bold text-[#0B1F3A]">
-                Your flat, e.g. A-101 (optional)
+                {t('cs.yourFlat')}
               </span>
               <input
                 type="text"
@@ -132,7 +134,7 @@ export default function CreateSociety() {
               disabled={loading}
               className="mt-2 min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {loading ? 'Creating society...' : 'Create Society'}
+              {loading ? t('cs.submitting') : t('cs.submit')}
             </button>
           </form>
 
@@ -141,7 +143,7 @@ export default function CreateSociety() {
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
             >
-              {error}
+              {trErr(error, 'cs.errCreate')}
             </p>
           )}
         </section>
@@ -152,7 +154,7 @@ export default function CreateSociety() {
               to="/create-or-join"
               className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition text-center"
             >
-              Back to Create or Join
+              {t('cs.back')}
             </Link>
           </nav>
           <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">

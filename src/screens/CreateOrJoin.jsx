@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
 import SignOutButton from '../components/SignOutButton.jsx'
 import { useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 
 export default function CreateOrJoin() {
   const { user } = useAuth()
+  const { t } = useLanguage()
 
   return (
     <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col sm:items-center sm:justify-center sm:px-6 sm:py-10">
@@ -27,7 +29,7 @@ export default function CreateOrJoin() {
               />
             </div>
             <h1 className="text-lg sm:text-xl font-semibold text-[#BAE6FD]">
-              Get Started
+              {t('coj.title')}
             </h1>
           </div>
         </header>
@@ -35,7 +37,7 @@ export default function CreateOrJoin() {
         <section className="relative -mt-8 mx-4 mb-8 flex-1 sm:flex-none sm:mx-0 sm:mt-0 sm:mb-0 rounded-[2rem] sm:rounded-none bg-white px-6 py-8 shadow-xl shadow-[#0B1F3A]/10 sm:shadow-none border border-[#BAE6FD] sm:border-0 flex flex-col gap-5">
           {user?.phone && (
             <p className="rounded-2xl bg-[#E0F2FE] border border-[#7DD3FC] px-4 py-3.5 text-center text-base sm:text-lg font-bold text-[#0B1F3A] break-all">
-              Signed in as {user.phone}
+              {t('coj.signedInAs', { phone: user.phone })}
             </p>
           )}
 
@@ -44,13 +46,13 @@ export default function CreateOrJoin() {
               to="/create-society"
               className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition text-center"
             >
-              Create Society
+              {t('coj.createSociety')}
             </Link>
             <Link
               to="/join-society"
               className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-4 text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition text-center"
             >
-              Join Society
+              {t('coj.joinSociety')}
             </Link>
           </nav>
 

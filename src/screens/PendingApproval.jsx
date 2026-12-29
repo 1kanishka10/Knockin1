@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import SignOutButton from '../components/SignOutButton.jsx'
 import { useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 
 export default function PendingApproval() {
   const { user, refreshUser } = useAuth()
+  const { t, trErr } = useLanguage()
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState(null)
 
@@ -44,7 +46,7 @@ export default function PendingApproval() {
               />
             </div>
             <h1 className="text-lg sm:text-xl font-semibold text-[#BAE6FD]">
-              {isRejected ? 'Request Rejected' : 'Pending Approval'}
+              {isRejected ? t('pa.titleRejected') : t('pa.titlePending')}
             </h1>
           </div>
         </header>
@@ -52,11 +54,11 @@ export default function PendingApproval() {
         <section className="relative -mt-8 mx-4 mb-8 flex-1 sm:flex-none sm:mx-0 sm:mt-0 sm:mb-0 rounded-[2rem] sm:rounded-none bg-white px-6 py-8 shadow-xl shadow-[#0B1F3A]/10 sm:shadow-none border border-[#BAE6FD] sm:border-0 flex flex-col gap-5">
           {isRejected ? (
             <p className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-4 text-lg font-bold text-[#0B1F3A]">
-              Your join request was rejected.
+              {t('pa.rejectedMsg')}
             </p>
           ) : (
             <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-4 text-lg font-bold text-[#0B1F3A]">
-              Your join request is pending secretary approval.
+              {t('pa.pendingMsg')}
             </p>
           )}
 
@@ -64,13 +66,13 @@ export default function PendingApproval() {
             <div className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3.5 flex flex-col gap-2 text-base sm:text-lg text-[#0B1F3A]">
               {user?.role && (
                 <p>
-                  <span className="font-semibold text-[#334E6F]">Requested role: </span>
-                  <strong className="capitalize">{user.role}</strong>
+                  <span className="font-semibold text-[#334E6F]">{t('pa.requestedRole')} </span>
+                  <strong>{t(`role.${user.role}`)}</strong>
                 </p>
               )}
               {user?.membershipNote && (
                 <p>
-                  <span className="font-semibold text-[#334E6F]">Note from secretary: </span>
+                  <span className="font-semibold text-[#334E6F]">{t('pa.noteFromSecretary')} </span>
                   <strong>{user.membershipNote}</strong>
                 </p>
               )}
@@ -83,7 +85,7 @@ export default function PendingApproval() {
                 to="/join-society"
                 className="flex min-h-16 w-full items-center justify-center rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition text-center"
               >
-                Apply Again
+                {t('pa.applyAgain')}
               </Link>
             </nav>
           )}
@@ -94,7 +96,7 @@ export default function PendingApproval() {
             disabled={refreshing}
             className="min-h-16 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-4 text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {refreshing ? 'Checking status...' : 'Refresh status'}
+            {refreshing ? t('pa.checkingStatus') : t('pa.refreshStatus')}
           </button>
 
           {error && (
@@ -102,7 +104,7 @@ export default function PendingApproval() {
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A]"
             >
-              {error}
+              {trErr(error, 'pa.errRefresh')}
             </p>
           )}
 

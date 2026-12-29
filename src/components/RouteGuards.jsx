@@ -1,21 +1,24 @@
 import { Navigate } from 'react-router-dom'
 import { getDefaultRouteForUser, useAuth } from '../context/authHelpers.js'
+import { useLanguage } from '../context/languageHelpers.js'
 
 function AuthLoading() {
+  const { t } = useLanguage()
   return (
     <main className="p-4">
-      <p>Loading account...</p>
+      <p>{t('common.loadingAccount')}</p>
     </main>
   )
 }
 
 function AuthError({ message, onRetry }) {
+  const { t, trErr } = useLanguage()
   return (
     <main className="p-4 flex flex-col gap-3">
       <h1>Knockin</h1>
-      <p role="alert">{message}</p>
+      <p role="alert">{trErr(message)}</p>
       <button type="button" onClick={onRetry}>
-        Retry
+        {t('common.retry')}
       </button>
     </main>
   )

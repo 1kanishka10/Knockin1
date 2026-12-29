@@ -11,6 +11,7 @@ export function getVisitorBadge(visitor) {
   if (visitor?.otpVerified) {
     return {
       label: 'Complete',
+      labelKey: 'badge.complete',
       className:
         'inline-block bg-green-100 text-green-800 border border-green-300 px-2 py-0.5 text-xs font-medium rounded',
     }
@@ -18,6 +19,7 @@ export function getVisitorBadge(visitor) {
 
   return {
     label: 'Resident verified',
+    labelKey: 'badge.residentVerified',
     className:
       'inline-block bg-slate-100 text-slate-800 border border-slate-300 px-2 py-0.5 text-xs font-medium rounded',
   }

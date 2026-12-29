@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
+import { useLanguage } from '../../context/languageHelpers.js'
 import {
   isPushSupported,
   listVisits,
@@ -9,16 +10,16 @@ import {
   subscribeToVisits,
 } from '../../services/index.js'
 
-function formatHouseStatus(status) {
+function formatHouseStatus(status, t) {
   switch (status) {
     case 'approved':
-      return 'Accepted'
+      return t('status.accepted')
     case 'rejected':
-      return 'Declined'
+      return t('status.declined')
     case 'unexpected':
-      return "Wasn't expecting this"
+      return t('status.unexpected')
     default:
-      return 'Waiting for your response'
+      return t('status.waitingForResponse')
   }
 }
 
@@ -38,6 +39,7 @@ function formatDateTime(value) {
 
 export default function ResidentHome() {
   const { user } = useAuth()
+  const { t, trErr } = useLanguage()
   const [visits, setVisits] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -67,7 +69,7 @@ export default function ResidentHome() {
         setVisits(rows)
         setError(null)
       } catch (err) {
-        setError(err?.message || 'Could not load visit requests.')
+        setError({ raw: err?.message, fallback: 'rh.errLoad' })
       } finally {
         if (!silent) setLoading(false)
       }
@@ -91,7 +93,7 @@ export default function ResidentHome() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.message || 'Could not load visit requests.')
+          setError({ raw: err?.message, fallback: 'rh.errLoad' })
         }
       })
       .finally(() => {
@@ -123,12 +125,12 @@ export default function ResidentHome() {
     try {
       await subscribeDeviceToPush({ userId: user.id })
       setPushPermission(Notification.permission)
-      setPushStatus('Notifications enabled on this device.')
+      setPushStatus('rh.pushEnabled')
     } catch (err) {
       if (pushSupported) {
         setPushPermission(Notification.permission)
       }
-      setPushError(err?.message || 'Could not enable notifications.')
+      setPushError({ raw: err?.message, fallback: 'rh.errPush' })
     } finally {
       setPushBusy(false)
     }
@@ -155,7 +157,7 @@ export default function ResidentHome() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              Resident Home
+              {t('rh.title')}
             </h1>
           </div>
 
@@ -163,12 +165,12 @@ export default function ResidentHome() {
             <div className="flex flex-wrap items-center gap-2.5">
               {user?.societyName && (
                 <p className="rounded-full bg-white/15 border border-[#7DD3FC]/40 px-4 py-1.5 text-base sm:text-lg font-semibold text-white">
-                  Society: {user.societyName}
+                  {t('common.society')}: {user.societyName}
                 </p>
               )}
               {user?.flatLabel && (
                 <p className="rounded-full bg-[#E0F2FE] px-4 py-1.5 text-base sm:text-lg font-extrabold text-[#0B1F3A]">
-                  Flat: {user.flatLabel}
+                  {t('common.flat')}: {user.flatLabel}
                 </p>
               )}
             </div>
@@ -179,18 +181,18 @@ export default function ResidentHome() {
       <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
         <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-            Gate Alerts (Push Notifications)
+            {t('rh.alertsTitle')}
           </h2>
           {!pushSupported ? (
             <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-3.5 text-base sm:text-lg font-medium text-[#334E6F]">
-              Web Push notifications are not supported in this browser.
+              {t('rh.pushUnsupported')}
             </p>
           ) : (
             <>
               <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-[#334E6F]">Permission:</span>
+                <span className="font-semibold text-[#334E6F]">{t('rh.permission')}</span>
                 <strong className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold capitalize text-[#0B1F3A]">
-                  {pushPermission}
+                  {t(`perm.${pushPermission}`)}
                 </strong>
               </p>
               <button
@@ -200,16 +202,16 @@ export default function ResidentHome() {
                 className="min-h-14 sm:min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-3.5 text-lg sm:text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/20 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {pushBusy
-                  ? 'Enabling...'
+                  ? t('rh.enabling')
                   : pushPermission === 'granted'
-                    ? 'Refresh notification subscription'
-                    : 'Enable notifications'}
+                    ? t('rh.refreshSub')
+                    : t('rh.enableNotifications')}
               </button>
             </>
           )}
           {pushStatus && (
             <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
-              {pushStatus}
+              {t(pushStatus)}
             </p>
           )}
           {pushError && (
@@ -217,30 +219,30 @@ export default function ResidentHome() {
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
             >
-              {pushError}
+              {trErr(pushError.raw, pushError.fallback)}
             </p>
           )}
         </section>
 
         <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
           <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-            Visit Requests (Last 7 Days)
+            {t('rh.requestsTitle')}
           </h2>
           {error && (
             <p
               role="alert"
               className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
             >
-              {error}
+              {trErr(error.raw, error.fallback)}
             </p>
           )}
           {loading ? (
             <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              Loading visit requests...
+              {t('rh.loading')}
             </p>
           ) : visits.length === 0 ? (
             <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
-              No visit requests for your flat in the last 7 days.
+              {t('rh.empty')}
             </p>
           ) : (
             <ul className="flex flex-col gap-3.5">
@@ -255,13 +257,13 @@ export default function ResidentHome() {
                       <strong>{visit.visitorName}</strong> — {visit.purpose}
                     </p>
                     <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                      Phone: {visit.visitorPhone || 'Not provided'}
+                      {t('common.phone')}: {visit.visitorPhone || t('common.notProvided')}
                     </p>
                     <p className="text-base font-medium text-[#334E6F]">
-                      Time: {formatDateTime(visit.createdAt)}
+                      {t('rh.time')} {formatDateTime(visit.createdAt)}
                     </p>
                     <p className="text-base sm:text-lg text-[#0B1F3A]">
-                      Status:{' '}
+                      {t('common.status')}:{' '}
                       <strong
                         className={
                           myHouse?.status === 'approved'
@@ -269,15 +271,17 @@ export default function ResidentHome() {
                             : 'text-[#0B1F3A] font-extrabold'
                         }
                       >
-                        {formatHouseStatus(myHouse?.status)}
+                        {formatHouseStatus(myHouse?.status, t)}
                       </strong>{' '}
-                      <span className="text-[#334E6F]">| Gate: {visit.gateStatus}</span>
+                      <span className="text-[#334E6F]">
+                        | {t('rh.gate')} {t(`status.${visit.gateStatus}`)}
+                      </span>
                     </p>
                     <Link
                       to={`/resident/visit/${visit.id}`}
                       className="mt-1 flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#0B1F3A] px-5 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition text-center"
                     >
-                      View details &amp; respond
+                      {t('rh.viewRespond')}
                     </Link>
                   </li>
                 )
