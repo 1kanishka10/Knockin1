@@ -501,10 +501,12 @@ export function subscribeToVisits({ societyId, onChange }) {
   }
 
   const filter = societyId ? `society_id=eq.${societyId}` : undefined
+  // Listen to visit_houses without a non-PK filter so UPDATE events are delivered
+  // reliably even when REPLICA IDENTITY is default; RLS strictly scopes rows to the society.
   const channel = client
     .channel(channelName)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'visits', filter }, notify)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_houses', filter }, notify)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_houses' }, notify)
     .subscribe()
 
   return {

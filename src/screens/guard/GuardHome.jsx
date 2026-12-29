@@ -137,6 +137,7 @@ export default function GuardHome() {
   const otpRecognitionRef = useRef(null)
   const silenceTimerRef = useRef(null)
   const sessionTextRef = useRef('')
+  const autoMarkedInRef = useRef(new Set())
   const draftRef = useRef({
     name: '',
     nameHi: null,
@@ -218,6 +219,42 @@ export default function GuardHome() {
     }
   }, [trErr])
 
+  const autoMarkEligibleVisits = useCallback(
+    async (rows) => {
+      if (!userIsOnShift || !Array.isArray(rows) || rows.length === 0) return
+      for (const visit of rows) {
+        if (!visit?.id || visit.gateStatus !== 'waiting') continue
+        if (autoMarkedInRef.current.has(visit.id)) continue
+
+        const isGeneral = visit.visitType === 'general'
+        const houseApproved =
+          !isGeneral && (visit.houses || []).some((h) => h.status === 'approved')
+        const generalOtpReady = isGeneral && visit.visitorOtpVerified === true
+        if (!houseApproved && !generalOtpReady) continue
+
+        autoMarkedInRef.current.add(visit.id)
+        try {
+          await markIn({ visitId: visit.id })
+          if (mountedRef.current) {
+            setVisits((prev) =>
+              prev.map((item) =>
+                item.id === visit.id
+                  ? { ...item, gateStatus: 'in', inAt: item.inAt || new Date().toISOString() }
+                  : item,
+              ),
+            )
+          }
+          if (isReturnVisit(visit)) {
+            sendVisitPush({ visitId: visit.id, event: 'return_in' }).catch(() => {})
+          }
+        } catch {
+          // Leave in set so we don't spam retries on DB-blocked transitions.
+        }
+      }
+    },
+    [userIsOnShift],
+  )
+
   const loadVisits = useCallback(
     async ({ silent = false } = {}) => {
       if (!userIsApprovedGuard || !userSocietyId) return
@@ -228,13 +265,14 @@ export default function GuardHome() {
           setVisits(rows || [])
           setVisitsError(null)
         }
+        await autoMarkEligibleVisits(rows || [])
       } catch (err) {
         if (mountedRef.current) setVisitsError(trErr(err?.message, 'gui.errLoadVisits'))
       } finally {
         if (mountedRef.current && !silent) setVisitsLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId, trErr],
+    [userIsApprovedGuard, userSocietyId, trErr, autoMarkEligibleVisits],
   )
 
   useEffect(() => {
@@ -245,6 +283,7 @@ export default function GuardHome() {
         if (!cancelled) {
           setVisits(rows || [])
           setVisitsError(null)
+          autoMarkEligibleVisits(rows || [])
         }
       })
       .catch((err) => {
@@ -259,11 +298,27 @@ export default function GuardHome() {
         if (!cancelled) loadVisits({ silent: true })
       },
     })
+    const handleVisibilityOrFocus = () => {
+      if (!cancelled && document.visibilityState === 'visible') {
+        loadVisits({ silent: true })
+      }
+    }
+    window.addEventListener('focus', handleVisibilityOrFocus)
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    const pollTimer = setInterval(() => {
+      if (!cancelled && document.visibilityState === 'visible') {
+        loadVisits({ silent: true })
+      }
+    }, 4000)
+
     return () => {
       cancelled = true
+      clearInterval(pollTimer)
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
       subscription.unsubscribe()
     }
-  }, [userIsApprovedGuard, userSocietyId, loadVisits, trErr])
+  }, [userIsApprovedGuard, userSocietyId, loadVisits, trErr, autoMarkEligibleVisits])
 
   const loadSavedVisitors = useCallback(
     async (queryText = '') => {
@@ -833,7 +888,20 @@ export default function GuardHome() {
         visitorPhotoPath: photoPath,
       })
 
-      setVisits((prev) => [visit, ...prev.filter((item) => item.id !== visit.id)])
+      let finalVisit = visit
+      // Auto mark-in immediately on submit for OTP-verified general visits
+      // (unverified general visits are blocked by DB trigger enforce_visit_gate_transition).
+      if (isGeneral && visitor.otpVerified && visit.gateStatus === 'waiting') {
+        autoMarkedInRef.current.add(visit.id)
+        try {
+          const marked = await markIn({ visitId: visit.id })
+          finalVisit = { ...visit, gateStatus: marked.gateStatus, inAt: marked.inAt }
+        } catch {
+          // Keep visit in waiting state if DB rejects transition.
+        }
+      }
+
+      setVisits((prev) => [finalVisit, ...prev.filter((item) => item.id !== finalVisit.id)])
       if (!isGeneral) {
         sendVisitPush({ visitId: visit.id }).catch(() => {})
       }
@@ -1315,6 +1383,9 @@ export default function GuardHome() {
           onMarkOut={handleMarkOut}
           onLoadResidents={handleLoadVisitResidents}
           onNewVisitor={() => handleSelectNav('home')}
+          onOpenVisit={(visit) =>
+            navigate(`/guard/visitor/${visit.visitorId}`, { state: { from: 'live' } })
+          }
         />
       )}
 
