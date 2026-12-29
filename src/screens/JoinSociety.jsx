@@ -78,33 +78,17 @@ export default function JoinSociety() {
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-20 -left-14 h-48 w-48 rounded-full bg-[#7DD3FC]/15 blur-2xl"
         />
-        <div className="relative mx-auto w-full max-w-xl flex items-center gap-3.5">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E0F2FE] text-[#0B1F3A] shadow-md ring-2 ring-[#7DD3FC]/50">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-8 w-8"
-            >
-              <path d="M4 20h16" />
-              <path d="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15" />
-              <circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
-              <path d="M2.5 9.5c.8-1 1.8-1.5 2.5-1.5" />
-              <path d="M21.5 9.5c-.8-1-1.8-1.5-2.5-1.5" />
-            </svg>
+        <div className="relative mx-auto w-full max-w-xl flex flex-wrap items-center gap-3.5">
+          <div className="inline-flex shrink-0 items-center justify-center rounded-2xl bg-white px-3.5 py-2 shadow-md ring-2 ring-[#7DD3FC]/50">
+            <img
+              src="/knockin-logo.png"
+              alt="Knockin"
+              className="h-10 sm:h-12 w-auto max-w-[160px] object-contain"
+            />
           </div>
-          <div className="min-w-0">
-            <p className="text-xl font-extrabold tracking-tight text-white leading-none">
-              Knockin
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              {isReapply ? 'Re-apply to Society' : 'Join Society'}
-            </h1>
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
+            {isReapply ? 'Re-apply to Society' : 'Join Society'}
+          </h1>
         </div>
       </header>
 

@@ -16,30 +16,14 @@ export default function Splash() {
           className="pointer-events-none absolute -bottom-24 -left-20 h-64 w-64 rounded-full bg-[#7DD3FC]/15 blur-3xl"
         />
         <div className="relative flex flex-col items-center gap-6 text-center">
-          <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-[#E0F2FE] text-[#0B1F3A] shadow-2xl shadow-[#071529]/40 ring-4 ring-[#7DD3FC]/40">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-14 w-14"
-            >
-              <path d="M4 20h16" />
-              <path d="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15" />
-              <circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
-              <path d="M2.5 9.5c.8-1 1.8-1.5 2.5-1.5" />
-              <path d="M21.5 9.5c-.8-1-1.8-1.5-2.5-1.5" />
-            </svg>
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <h1 className="text-5xl font-extrabold tracking-tight text-white leading-none">
-              Knockin
-            </h1>
-            <p className="text-lg sm:text-xl font-medium text-[#BAE6FD]">Loading...</p>
-          </div>
+          <h1 className="inline-flex items-center justify-center rounded-3xl bg-white px-7 py-5 shadow-2xl shadow-[#071529]/40 ring-4 ring-[#7DD3FC]/40">
+            <img
+              src="/knockin-logo.png"
+              alt="Knockin"
+              className="h-20 sm:h-24 w-auto max-w-[260px] object-contain"
+            />
+          </h1>
+          <p className="text-lg sm:text-xl font-medium text-[#BAE6FD]">Loading...</p>
           <div
             aria-hidden="true"
             className="h-10 w-10 rounded-full border-4 border-[#BAE6FD]/30 border-t-[#38BDF8] animate-spin"
@@ -59,26 +43,12 @@ export default function Splash() {
               className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-[#38BDF8]/20 blur-2xl"
             />
             <div className="relative flex flex-col items-center gap-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-[#E0F2FE] text-[#0B1F3A] shadow-lg ring-4 ring-[#7DD3FC]/40">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-11 w-11"
-                >
-                  <path d="M4 20h16" />
-                  <path d="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15" />
-                  <circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
-                  <path d="M2.5 9.5c.8-1 1.8-1.5 2.5-1.5" />
-                  <path d="M21.5 9.5c-.8-1-1.8-1.5-2.5-1.5" />
-                </svg>
-              </div>
-              <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-white leading-none">
-                Knockin
+              <h1 className="inline-flex items-center justify-center rounded-3xl bg-white px-6 py-4 shadow-lg ring-4 ring-[#7DD3FC]/40">
+                <img
+                  src="/knockin-logo.png"
+                  alt="Knockin"
+                  className="h-16 sm:h-20 w-auto max-w-[240px] object-contain"
+                />
               </h1>
             </div>
           </header>
