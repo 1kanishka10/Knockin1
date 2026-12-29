@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLanguage } from '../context/languageHelpers.js'
 import {
   getSocietyShiftConfig,
   listGuardShiftRequests,
@@ -10,26 +9,26 @@ import {
 } from '../services/index.js'
 
 const THREE_SHIFT_OPTIONS = [
-  { value: 'morning', labelKey: 'shift.morning' },
-  { value: 'evening', labelKey: 'shift.evening' },
-  { value: 'night', labelKey: 'shift.night3' },
-  { value: 'custom', labelKey: 'shift.custom' },
+  { value: 'morning', label: 'Morning (6:00 AM – 2:00 PM)' },
+  { value: 'evening', label: 'Evening (2:00 PM – 10:00 PM)' },
+  { value: 'night', label: 'Night (10:00 PM – 6:00 AM)' },
+  { value: 'custom', label: 'Custom Time' },
 ]
 
 const TWO_SHIFT_OPTIONS = [
-  { value: 'day', labelKey: 'shift.day' },
-  { value: 'night', labelKey: 'shift.night2' },
-  { value: 'custom', labelKey: 'shift.custom' },
+  { value: 'day', label: 'Day (8:00 AM – 8:00 PM)' },
+  { value: 'night', label: 'Night (8:00 PM – 8:00 AM)' },
+  { value: 'custom', label: 'Custom Time' },
 ]
 
-function formatShiftTime(shift, t) {
+function formatShiftTime(shift) {
   if (shift.shiftStartTime && shift.shiftEndTime) {
-    return `${shift.shiftStartTime} - ${shift.shiftEndTime} IST (${t('common.daily')})`
+    return `${shift.shiftStartTime} – ${shift.shiftEndTime} IST (Daily)`
   }
   if (shift.shiftStart && shift.shiftEnd) {
-    return `${shift.shiftStart} - ${shift.shiftEnd}`
+    return `${shift.shiftStart} – ${shift.shiftEnd}`
   }
-  return t('common.notSet')
+  return 'Not set'
 }
 
 function formatDateTime(value) {
@@ -42,7 +41,7 @@ function formatDateTime(value) {
       month: 'short',
     })
   } catch {
-    return value
+    return ''
   }
 }
 
@@ -52,9 +51,11 @@ export default function GuardShiftControls({
   shifts,
   shiftsLoading,
   onShiftChanged,
+  section = 'both', // 'both' | 'shift' | 'swap'
 }) {
-  const { t, trErr } = useLanguage()
-  // Set/change own shift form
+  const showShift = section === 'both' || section === 'shift'
+  const showSwap = section === 'both' || section === 'swap'
+
   const [shiftsPerDay, setShiftsPerDay] = useState(3)
   const [shiftChoice, setShiftChoice] = useState('morning')
   const [customStart, setCustomStart] = useState('06:00')
@@ -69,14 +70,12 @@ export default function GuardShiftControls({
     ? shiftChoice
     : shiftOptions[0].value
 
-  // Colleague guards & cover/swap requests
   const [guards, setGuards] = useState([])
   const [requests, setRequests] = useState([])
   const [collabLoading, setCollabLoading] = useState(false)
   const [collabError, setCollabError] = useState(null)
   const [collabNotice, setCollabNotice] = useState(null)
 
-  // Request creation form
   const [requestType, setRequestType] = useState('cover')
   const [myShiftId, setMyShiftId] = useState('')
   const [targetGuardId, setTargetGuardId] = useState('')
@@ -84,30 +83,25 @@ export default function GuardShiftControls({
   const [requestNote, setRequestNote] = useState('')
   const [sendingRequest, setSendingRequest] = useState(false)
 
-  // Responding to pending requests
   const [responseNotes, setResponseNotes] = useState({})
   const [actingRequestId, setActingRequestId] = useState(null)
 
-  const activeDailyShifts = shifts.filter((s) => s.isActive && s.shiftStartTime && s.shiftEndTime)
+  const activeDailyShifts = (shifts || []).filter(
+    (s) => s.isActive && s.shiftStartTime && s.shiftEndTime,
+  )
   const otherGuards = guards.filter((g) => g.userId !== userId)
-  const selectedOtherGuard = otherGuards.find((g) => g.userId === targetGuardId) || null
-  const otherGuardShifts = selectedOtherGuard?.shifts || []
-
-  const effectiveMyShiftId =
-    activeDailyShifts.some((s) => s.id === myShiftId)
-      ? myShiftId
-      : activeDailyShifts[0]?.id || ''
-  const effectiveTargetGuardId =
-    otherGuards.some((g) => g.userId === targetGuardId)
-      ? targetGuardId
-      : otherGuards[0]?.userId || ''
+  const effectiveMyShiftId = activeDailyShifts.some((s) => s.id === myShiftId)
+    ? myShiftId
+    : activeDailyShifts[0]?.id || ''
+  const effectiveTargetGuardId = otherGuards.some((g) => g.userId === targetGuardId)
+    ? targetGuardId
+    : otherGuards[0]?.userId || ''
   const effectiveTargetGuard =
     otherGuards.find((g) => g.userId === effectiveTargetGuardId) || null
   const effectiveOtherShifts = effectiveTargetGuard?.shifts || []
-  const effectiveTargetShiftId =
-    effectiveOtherShifts.some((s) => s.id === targetShiftId)
-      ? targetShiftId
-      : effectiveOtherShifts[0]?.id || ''
+  const effectiveTargetShiftId = effectiveOtherShifts.some((s) => s.id === targetShiftId)
+    ? targetShiftId
+    : effectiveOtherShifts[0]?.id || ''
 
   const loadCollabData = useCallback(async () => {
     if (!societyId) return
@@ -123,7 +117,7 @@ export default function GuardShiftControls({
       setRequests(requestsRes.requests || [])
       setShiftsPerDay(configRes.shiftsPerDay === 2 ? 2 : 3)
     } catch (err) {
-      setCollabError({ raw: err?.message, fallback: 'gsc.errCollabLoad' })
+      setCollabError(err?.message || 'Could not load shift collaboration data.')
     } finally {
       setCollabLoading(false)
     }
@@ -147,7 +141,7 @@ export default function GuardShiftControls({
       })
       .catch((err) => {
         if (!cancelled) {
-          setCollabError({ raw: err?.message, fallback: 'gsc.errCollabLoad' })
+          setCollabError(err?.message || 'Could not load shift collaboration data.')
         }
       })
     return () => {
@@ -168,13 +162,13 @@ export default function GuardShiftControls({
         shiftStartTime: effectiveShiftChoice === 'custom' ? customStart : null,
         shiftEndTime: effectiveShiftChoice === 'custom' ? customEnd : null,
       })
-      setShiftNotice('gsc.shiftUpdated')
+      setShiftNotice('Shift updated.')
       if (typeof onShiftChanged === 'function') {
         await onShiftChanged()
       }
       await loadCollabData()
     } catch (err) {
-      setShiftError({ raw: err?.message, fallback: 'gsc.errSaveShift' })
+      setShiftError(err?.message || 'Could not save your shift.')
     } finally {
       setSavingShift(false)
     }
@@ -196,13 +190,12 @@ export default function GuardShiftControls({
         note: requestNote,
       })
       setRequestNote('')
-      setCollabNotice({
-        key: 'gsc.pendingSent',
-        vars: { type: requestType },
-      })
+      setCollabNotice(
+        requestType === 'swap' ? 'Swap request sent.' : 'Cover request sent.',
+      )
       await loadCollabData()
     } catch (err) {
-      setCollabError({ raw: err?.message, fallback: 'gsc.errSendReq' })
+      setCollabError(err?.message || 'Could not send request.')
     } finally {
       setSendingRequest(false)
     }
@@ -219,20 +212,19 @@ export default function GuardShiftControls({
         note: responseNotes[requestId] || null,
       })
       setResponseNotes((prev) => ({ ...prev, [requestId]: '' }))
-      setCollabNotice({
-        key:
-          decision === 'accept'
-            ? 'gsc.acceptedNotice'
-            : decision === 'decline'
-              ? 'gsc.declinedNotice'
-              : 'gsc.cancelledNotice',
-      })
+      setCollabNotice(
+        decision === 'accept'
+          ? 'Request accepted.'
+          : decision === 'decline'
+            ? 'Request declined.'
+            : 'Request cancelled.',
+      )
       if (decision === 'accept' && typeof onShiftChanged === 'function') {
         await onShiftChanged()
       }
       await loadCollabData()
     } catch (err) {
-      setCollabError({ raw: err?.message, fallback: 'gsc.errRespond' })
+      setCollabError(err?.message || 'Could not respond to request.')
     } finally {
       setActingRequestId(null)
     }
@@ -246,435 +238,391 @@ export default function GuardShiftControls({
   )
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
-        <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-          {t('gsc.yourShifts')}
-        </h2>
-        {shiftsLoading ? (
-          <p className="text-lg font-medium text-[#334E6F]">{t('gsc.loadingShifts')}</p>
-        ) : shifts.length === 0 ? (
-          <p className="text-lg font-medium text-[#334E6F]">
-            {t('gsc.noShifts')}
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {shifts.map((shift) => (
-              <li
-                key={shift.id}
-                className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1"
+    <div className="flex flex-col gap-3">
+      {showShift && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-[18px] font-bold text-[#0B1F3A]">Set or Change My Shift</h2>
+
+          <div className="rounded-[14px] bg-[#DCEEFF] border border-[#93C5FD] p-3 flex flex-col gap-2">
+            <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]/75">
+              Your Shifts
+            </p>
+            {shiftsLoading ? (
+              <p className="text-sm text-[#0B1F3A]/75">Loading shifts…</p>
+            ) : shifts.length === 0 ? (
+              <p className="text-sm text-[#0B1F3A]/75">No shift set yet.</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {shifts.map((shift) => (
+                  <li
+                    key={shift.id}
+                    className="rounded-[10px] bg-white border border-[#93C5FD] p-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-sm text-[#0B1F3A]">{shift.gateName}</strong>
+                      <span className="inline-flex items-center gap-1 font-bold text-[#0B1F3A]">
+                        <span
+                          className={`inline-block w-2 h-2 rounded-full ${
+                            shift.isActive ? 'bg-[#16a34a]' : 'bg-slate-400'
+                          }`}
+                        />
+                        {shift.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
+                    <p className="text-[#0B1F3A]/80 mt-0.5">{formatShiftTime(shift)}</p>
+                    {shift.changeNote && (
+                      <p className="text-[#0284C7] mt-0.5">
+                        {shift.changeNote}
+                        {shift.updatedAt ? ` (${formatDateTime(shift.updatedAt)})` : ''}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <form
+            onSubmit={handleSaveOwnShift}
+            className="rounded-[14px] border-2 border-[#93C5FD] bg-white p-3 flex flex-col gap-2.5"
+          >
+            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+              Shift (IST)
+              <select
+                value={effectiveShiftChoice}
+                onChange={(e) => setShiftChoice(e.target.value)}
+                disabled={savingShift}
+                className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A]"
               >
-                <p className="text-xl font-extrabold text-[#0B1F3A]">
-                  <strong>{shift.gateName}</strong>
-                </p>
-                <p className="text-base sm:text-lg font-medium text-[#334E6F]">
-                  {formatShiftTime(shift, t)}
-                </p>
-                <p className="text-base font-bold text-[#0B1F3A]">
-                  {t('common.active')}: {shift.isActive ? t('common.yes') : t('common.no')}
-                </p>
-                {shift.changeNote && (
-                  <p className="text-sm sm:text-base font-medium text-[#0284C7]">
-                    {shift.changeNote}
-                    {shift.updatedAt ? ` (${formatDateTime(shift.updatedAt)})` : ''}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+                {shiftOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        <form
-          onSubmit={handleSaveOwnShift}
-          className="flex flex-col gap-3.5 border-t-2 border-[#BAE6FD] pt-4"
-        >
-          <h3 className="text-xl font-extrabold text-[#0B1F3A]">{t('gsc.setChangeShift')}</h3>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-              {t('secShift.shiftIst')}
-            </span>
-            <select
-              value={effectiveShiftChoice}
-              onChange={(e) => setShiftChoice(e.target.value)}
+            {effectiveShiftChoice === 'custom' && (
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                  Start Time
+                  <input
+                    type="time"
+                    value={customStart}
+                    onChange={(e) => setCustomStart(e.target.value)}
+                    disabled={savingShift}
+                    required
+                    className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                  End Time
+                  <input
+                    type="time"
+                    value={customEnd}
+                    onChange={(e) => setCustomEnd(e.target.value)}
+                    disabled={savingShift}
+                    required
+                    className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-sm font-medium text-[#0B1F3A]"
+                  />
+                </label>
+              </div>
+            )}
+
+            <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+              Gate Name
+              <input
+                type="text"
+                value={gateName}
+                onChange={(e) => setGateName(e.target.value)}
+                disabled={savingShift}
+                required
+                className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-sm font-medium text-[#0B1F3A]"
+              />
+            </label>
+
+            {shiftNotice && (
+              <p className="rounded-[10px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
+                {shiftNotice}
+              </p>
+            )}
+            {shiftError && (
+              <p
+                role="alert"
+                className="rounded-[10px] bg-red-50 border border-red-400 px-3 py-1.5 text-xs font-semibold text-[#c62828]"
+              >
+                {shiftError}
+              </p>
+            )}
+
+            <button
+              type="submit"
               disabled={savingShift}
-              className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
+              className="w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-sm font-bold disabled:opacity-50"
             >
-              {shiftOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {t(opt.labelKey)}
-                </option>
-              ))}
-            </select>
-          </label>
+              {savingShift ? 'Saving…' : 'Save Shift'}
+            </button>
+          </form>
+        </section>
+      )}
 
-          {effectiveShiftChoice === 'custom' && (
-            <div className="grid grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-base font-bold text-[#0B1F3A]">{t('gsc.startTime')}</span>
-                <input
-                  type="time"
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
-                  disabled={savingShift}
-                  required
-                  className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-base font-bold text-[#0B1F3A]">{t('gsc.endTime')}</span>
-                <input
-                  type="time"
-                  value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
-                  disabled={savingShift}
-                  required
-                  className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
-                />
-              </label>
-            </div>
-          )}
+      {showSwap && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[18px] font-bold text-[#0B1F3A]">Cover / Swap Shift</h2>
+            <button
+              type="button"
+              onClick={loadCollabData}
+              disabled={collabLoading}
+              className="rounded-[10px] border-2 border-[#93C5FD] bg-white px-2.5 py-1 text-xs font-bold text-[#0B1F3A] disabled:opacity-50"
+            >
+              {collabLoading ? '…' : 'Refresh'}
+            </button>
+          </div>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
-              {t('secShift.gateName')}
-            </span>
-            <input
-              type="text"
-              value={gateName}
-              onChange={(e) => setGateName(e.target.value)}
-              disabled={savingShift}
-              required
-              className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-semibold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
-            />
-          </label>
-
-          {shiftNotice && (
-            <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A]">
-              {t(shiftNotice)}
+          {collabNotice && (
+            <p className="rounded-[10px] bg-[#DCEEFF] border border-[#93C5FD] px-3 py-1.5 text-xs font-semibold text-[#0B1F3A]">
+              {collabNotice}
             </p>
           )}
-          {shiftError && (
+          {collabError && (
             <p
               role="alert"
-              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
+              className="rounded-[10px] bg-red-50 border border-red-400 px-3 py-1.5 text-xs font-semibold text-[#c62828]"
             >
-              {trErr(shiftError.raw, shiftError.fallback)}
+              {collabError}
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={savingShift}
-            className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-6 py-3.5 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {savingShift ? t('gsc.savingShift') : t('gsc.saveShift')}
-          </button>
-        </form>
-      </section>
-
-      <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
-            {t('gsc.coverSwapTitle')}
-          </h2>
-          <button
-            type="button"
-            onClick={loadCollabData}
-            disabled={collabLoading}
-            className="min-h-11 rounded-xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-2 text-base font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50"
-          >
-            {collabLoading ? t('common.refreshing') : t('common.refresh')}
-          </button>
-        </div>
-
-        {collabNotice && (
-          <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A]">
-            {collabNotice.key === 'gsc.pendingSent'
-              ? t('gsc.pendingSent', {
-                  type: collabNotice.vars.type === 'swap' ? t('gsc.swap') : t('gsc.cover'),
-                })
-              : t(collabNotice.key)}
-          </p>
-        )}
-        {collabError && (
-          <p
-            role="alert"
-            className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
-          >
-            {trErr(collabError.raw, collabError.fallback)}
-          </p>
-        )}
-
-        {incomingPending.length > 0 && (
-          <div className="flex flex-col gap-3">
-            <h3 className="text-lg font-extrabold text-[#0B1F3A]">
-              {t('gsc.incomingTitle')}
-            </h3>
-            <ul className="flex flex-col gap-3">
+          {incomingPending.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]/75">
+                Incoming Requests
+              </p>
               {incomingPending.map((req) => {
                 const busy = actingRequestId === req.id
                 return (
-                  <li
+                  <div
                     key={req.id}
-                    className="rounded-2xl bg-[#E0F2FE] border-2 border-[#0284C7] p-4 flex flex-col gap-2.5"
+                    className="rounded-[12px] bg-[#DCEEFF] border-2 border-[#38BDF8] p-3 flex flex-col gap-2 text-xs"
                   >
-                    <p className="text-lg font-extrabold text-[#0B1F3A]">
-                      {t('gsc.askedTo', { name: req.requesterGuardName })}{' '}
-                      <span className="uppercase">
-                        {req.requestType === 'swap' ? t('gsc.swap') : t('gsc.cover')}
-                      </span>
+                    <p className="font-bold text-sm text-[#0B1F3A]">
+                      {req.requesterGuardName} requested a {req.requestType}
                     </p>
-                    <p className="text-base font-semibold text-[#0B1F3A]">
-                      {t('gsc.theirShift')} {req.requesterGateName} ({req.requesterStartTime} -{' '}
+                    <p className="text-[#0B1F3A]/85">
+                      Their shift: {req.requesterGateName} ({req.requesterStartTime}–
                       {req.requesterEndTime} IST)
                     </p>
                     {req.requestType === 'swap' && req.targetStartTime && (
-                      <p className="text-base font-semibold text-[#0B1F3A]">
-                        {t('gsc.yourShift')} {req.targetGateName} ({req.targetStartTime} -{' '}
+                      <p className="text-[#0B1F3A]/85">
+                        Your shift: {req.targetGateName} ({req.targetStartTime}–
                         {req.targetEndTime} IST)
                       </p>
                     )}
-                    {req.note && (
-                      <p className="text-base font-medium text-[#334E6F]">
-                        {t('common.note')}: {req.note}
-                      </p>
-                    )}
+                    {req.note && <p className="text-[#0B1F3A]/75">Note: {req.note}</p>}
                     <input
                       type="text"
-                      placeholder={t('gsc.replyPlaceholder')}
+                      placeholder="Reply note (optional)"
                       value={responseNotes[req.id] || ''}
                       onChange={(e) =>
                         setResponseNotes((prev) => ({ ...prev, [req.id]: e.target.value }))
                       }
                       disabled={busy}
-                      className="min-h-12 w-full rounded-xl border-2 border-[#7DD3FC] bg-white px-3.5 py-2 text-base font-semibold text-[#0B1F3A]"
+                      className="rounded-[10px] border-2 border-[#93C5FD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0B1F3A]"
                     />
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleRespond(req.id, 'accept')}
                         disabled={busy}
-                        className="min-h-12 rounded-xl bg-[#0B1F3A] px-4 py-2 text-base font-bold text-white hover:bg-[#132F55] transition disabled:opacity-50"
+                        className="flex-1 rounded-[10px] bg-[#38BDF8] text-[#0B1F3A] py-2 font-bold disabled:opacity-50"
                       >
-                        {busy ? t('common.saving') : t('gsc.accept')}
+                        {busy ? '…' : 'Accept'}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleRespond(req.id, 'decline')}
                         disabled={busy}
-                        className="min-h-12 rounded-xl bg-white border-2 border-[#0B1F3A] px-4 py-2 text-base font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50"
+                        className="flex-1 rounded-[10px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 font-semibold disabled:opacity-50"
                       >
-                        {t('gsc.decline')}
+                        Decline
                       </button>
                     </div>
-                  </li>
+                  </div>
                 )
               })}
-            </ul>
-          </div>
-        )}
-
-        {activeDailyShifts.length === 0 ? (
-          <p className="text-base font-medium text-[#334E6F]">
-            {t('gsc.setShiftFirst')}
-          </p>
-        ) : otherGuards.length === 0 ? (
-          <p className="text-base font-medium text-[#334E6F]">
-            {t('gsc.noOtherGuards')}
-          </p>
-        ) : (
-          <form onSubmit={handleSendRequest} className="flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-2.5">
-              <label
-                className={
-                  requestType === 'cover'
-                    ? 'flex items-center justify-center gap-2 min-h-12 rounded-xl border-2 border-[#0B1F3A] bg-[#E0F2FE] px-3 py-2 text-base font-bold text-[#0B1F3A] cursor-pointer'
-                    : 'flex items-center justify-center gap-2 min-h-12 rounded-xl border-2 border-[#BAE6FD] bg-white px-3 py-2 text-base font-semibold text-[#0B1F3A] cursor-pointer'
-                }
-              >
-                <input
-                  type="radio"
-                  name="shiftRequestType"
-                  value="cover"
-                  checked={requestType === 'cover'}
-                  onChange={() => setRequestType('cover')}
-                  className="accent-[#0B1F3A]"
-                />
-                <span>{t('gsc.cover')}</span>
-              </label>
-              <label
-                className={
-                  requestType === 'swap'
-                    ? 'flex items-center justify-center gap-2 min-h-12 rounded-xl border-2 border-[#0B1F3A] bg-[#E0F2FE] px-3 py-2 text-base font-bold text-[#0B1F3A] cursor-pointer'
-                    : 'flex items-center justify-center gap-2 min-h-12 rounded-xl border-2 border-[#BAE6FD] bg-white px-3 py-2 text-base font-semibold text-[#0B1F3A] cursor-pointer'
-                }
-              >
-                <input
-                  type="radio"
-                  name="shiftRequestType"
-                  value="swap"
-                  checked={requestType === 'swap'}
-                  onChange={() => setRequestType('swap')}
-                  className="accent-[#0B1F3A]"
-                />
-                <span>{t('gsc.swap')}</span>
-              </label>
             </div>
+          )}
 
-            <label className="flex flex-col gap-1.5">
-              <span className="text-base font-bold text-[#0B1F3A]">{t('gsc.myShift')}</span>
-              <select
-                value={effectiveMyShiftId}
-                onChange={(e) => setMyShiftId(e.target.value)}
-                disabled={sendingRequest}
-                className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-base font-bold text-[#0B1F3A]"
-              >
-                {activeDailyShifts.map((shift) => (
-                  <option key={shift.id} value={shift.id}>
-                    {shift.gateName} ({shift.shiftStartTime} - {shift.shiftEndTime} IST)
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-base font-bold text-[#0B1F3A]">{t('gsc.askGuard')}</span>
-              <select
-                value={effectiveTargetGuardId}
-                onChange={(e) => setTargetGuardId(e.target.value)}
-                disabled={sendingRequest}
-                className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-base font-bold text-[#0B1F3A]"
-              >
-                {otherGuards.map((g) => (
-                  <option key={g.userId} value={g.userId}>
-                    {g.name}
-                    {g.shifts?.length
-                      ? ` — ${g.shifts[0].shiftStartTime}-${g.shifts[0].shiftEndTime}`
-                      : ` — ${t('gsc.noShiftYet')}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {requestType === 'swap' && (
-              <label className="flex flex-col gap-1.5">
-                <span className="text-base font-bold text-[#0B1F3A]">
-                  {t('gsc.swapTargetShift')}
-                </span>
-                {effectiveOtherShifts.length === 0 ? (
-                  <p className="rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base font-medium text-[#334E6F]">
-                    {t('gsc.targetNoShift')}
-                  </p>
-                ) : (
-                  <select
-                    value={effectiveTargetShiftId}
-                    onChange={(e) => setTargetShiftId(e.target.value)}
-                    disabled={sendingRequest}
-                    className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-base font-bold text-[#0B1F3A]"
-                  >
-                    {otherGuardShifts.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.gateName} ({s.shiftStartTime} - {s.shiftEndTime} IST)
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </label>
-            )}
-
-            <label className="flex flex-col gap-1.5">
-              <span className="text-base font-bold text-[#0B1F3A]">{t('gsc.noteOptional')}</span>
-              <input
-                type="text"
-                placeholder={t('gsc.notePlaceholder')}
-                value={requestNote}
-                onChange={(e) => setRequestNote(e.target.value)}
-                disabled={sendingRequest}
-                className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-base font-semibold text-[#0B1F3A]"
-              />
-            </label>
-
-            <button
-              type="submit"
-              disabled={
-                sendingRequest ||
-                !effectiveMyShiftId ||
-                !effectiveTargetGuardId ||
-                (requestType === 'swap' && !effectiveTargetShiftId)
-              }
-              className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-6 py-3.5 text-lg font-bold text-white shadow-md hover:bg-[#132F55] transition disabled:opacity-50 disabled:cursor-not-allowed"
+          {activeDailyShifts.length === 0 ? (
+            <p className="rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] p-3 text-xs font-medium text-[#0B1F3A]">
+              Set your shift first before requesting a cover or swap.
+            </p>
+          ) : otherGuards.length === 0 ? (
+            <p className="rounded-[12px] bg-[#DCEEFF] border border-[#93C5FD] p-3 text-xs font-medium text-[#0B1F3A]">
+              No other approved guards found in this society.
+            </p>
+          ) : (
+            <form
+              onSubmit={handleSendRequest}
+              className="rounded-[14px] border-2 border-[#93C5FD] bg-white p-3 flex flex-col gap-2.5"
             >
-              {sendingRequest
-                ? t('gsc.sending')
-                : requestType === 'swap'
-                  ? t('gsc.sendSwap')
-                  : t('gsc.sendCover')}
-            </button>
-          </form>
-        )}
+              <div className="flex gap-2">
+                {['cover', 'swap'].map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setRequestType(type)}
+                    className={`flex-1 rounded-[10px] border-2 py-2 text-sm font-semibold capitalize ${
+                      requestType === type
+                        ? 'bg-[#38BDF8] border-[#38BDF8] text-[#0B1F3A]'
+                        : 'bg-white border-[#93C5FD] text-[#0B1F3A]'
+                    }`}
+                  >
+                    {type}
+                  </button>
+                ))}
+              </div>
 
-        {otherRequests.length > 0 && (
-          <div className="flex flex-col gap-2.5 border-t-2 border-[#BAE6FD] pt-4">
-            <h3 className="text-lg font-extrabold text-[#0B1F3A]">{t('gsc.recentRequests')}</h3>
-            <ul className="flex flex-col gap-2.5">
+              <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                My Shift
+                <select
+                  value={effectiveMyShiftId}
+                  onChange={(e) => setMyShiftId(e.target.value)}
+                  disabled={sendingRequest}
+                  className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-xs font-medium text-[#0B1F3A]"
+                >
+                  {activeDailyShifts.map((shift) => (
+                    <option key={shift.id} value={shift.id}>
+                      {shift.gateName} ({shift.shiftStartTime}–{shift.shiftEndTime})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                Ask Guard
+                <select
+                  value={effectiveTargetGuardId}
+                  onChange={(e) => setTargetGuardId(e.target.value)}
+                  disabled={sendingRequest}
+                  className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-xs font-medium text-[#0B1F3A]"
+                >
+                  {otherGuards.map((g) => (
+                    <option key={g.userId} value={g.userId}>
+                      {g.name}
+                      {g.shifts?.length
+                        ? ` — ${g.shifts[0].shiftStartTime}-${g.shifts[0].shiftEndTime}`
+                        : ' — No shift'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {requestType === 'swap' && (
+                <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                  Their Shift to Swap
+                  {effectiveOtherShifts.length === 0 ? (
+                    <p className="text-xs font-normal text-[#0B1F3A]/70">
+                      Selected guard has no shift set.
+                    </p>
+                  ) : (
+                    <select
+                      value={effectiveTargetShiftId}
+                      onChange={(e) => setTargetShiftId(e.target.value)}
+                      disabled={sendingRequest}
+                      className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-2.5 py-2 text-xs font-medium text-[#0B1F3A]"
+                    >
+                      {effectiveOtherShifts.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.gateName} ({s.shiftStartTime}–{s.shiftEndTime})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </label>
+              )}
+
+              <label className="flex flex-col gap-1 text-xs font-bold text-[#0B1F3A]">
+                Note (Optional)
+                <input
+                  type="text"
+                  placeholder="Short reason"
+                  value={requestNote}
+                  onChange={(e) => setRequestNote(e.target.value)}
+                  disabled={sendingRequest}
+                  className="rounded-[12px] border-2 border-[#93C5FD] bg-white px-3 py-2 text-xs font-medium text-[#0B1F3A]"
+                />
+              </label>
+
+              <button
+                type="submit"
+                disabled={
+                  sendingRequest ||
+                  !effectiveMyShiftId ||
+                  !effectiveTargetGuardId ||
+                  (requestType === 'swap' && !effectiveTargetShiftId)
+                }
+                className="w-full rounded-[12px] border-2 border-[#38BDF8] bg-[#38BDF8] text-[#0B1F3A] py-2.5 px-4 text-sm font-bold disabled:opacity-45"
+              >
+                {sendingRequest
+                  ? 'Sending…'
+                  : requestType === 'swap'
+                    ? 'Send Swap Request'
+                    : 'Send Cover Request'}
+              </button>
+            </form>
+          )}
+
+          {otherRequests.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]/75">
+                Recent Requests
+              </p>
               {otherRequests.map((req) => {
                 const isMinePending =
                   req.requesterGuardId === userId && req.status === 'pending'
                 const busy = actingRequestId === req.id
                 return (
-                  <li
+                  <div
                     key={req.id}
-                    className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] p-3.5 flex flex-col gap-1.5 text-base"
+                    className="rounded-[12px] bg-[#DCEEFF]/60 border border-[#93C5FD] p-2.5 text-xs flex flex-col gap-1"
                   >
-                    <p className="font-bold text-[#0B1F3A]">
-                      <span className="uppercase">
-                        {req.requestType === 'swap' ? t('gsc.swap') : t('gsc.cover')}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#0B1F3A] capitalize truncate">
+                        {req.requestType}: {req.requesterGuardName} → {req.targetGuardName}
                       </span>
-                      :{' '}
-                      {req.requesterGuardName} → {req.targetGuardName}{' '}
-                      <span
-                        className={
-                          req.status === 'pending'
-                            ? 'inline-flex rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-extrabold uppercase text-white'
-                            : 'inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase'
-                        }
-                      >
-                        {t(`status.${req.status}`)}
+                      <span className="shrink-0 rounded-full bg-white border border-[#93C5FD] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0B1F3A]">
+                        {req.status}
                       </span>
-                    </p>
-                    <p className="text-[#334E6F]">
-                      {req.requesterGateName} ({req.requesterStartTime}-{req.requesterEndTime})
+                    </div>
+                    <p className="text-[#0B1F3A]/75">
+                      {req.requesterGateName} ({req.requesterStartTime}–{req.requesterEndTime})
                       {req.requestType === 'swap' && req.targetStartTime
-                        ? ` ⇄ ${req.targetGateName} (${req.targetStartTime}-${req.targetEndTime})`
+                        ? ` ⇄ ${req.targetGateName} (${req.targetStartTime}–${req.targetEndTime})`
                         : ''}
                     </p>
-                    {req.note && (
-                      <p className="text-[#334E6F]">
-                        {t('common.note')}: {req.note}
-                      </p>
-                    )}
+                    {req.note && <p className="text-[#0B1F3A]/75">Note: {req.note}</p>}
                     {req.responseNote && (
-                      <p className="text-[#0B1F3A]">
-                        {t('common.reply')}: {req.responseNote}
-                      </p>
+                      <p className="text-[#0B1F3A]">Reply: {req.responseNote}</p>
                     )}
                     {isMinePending && (
                       <button
                         type="button"
                         onClick={() => handleRespond(req.id, 'cancel')}
                         disabled={busy}
-                        className="mt-1 self-start min-h-11 rounded-xl bg-white border-2 border-[#0B1F3A]/30 px-4 py-1.5 text-sm font-bold text-[#0B1F3A] hover:border-[#0B1F3A] transition disabled:opacity-50"
+                        className="mt-1 self-start rounded-[8px] border border-[#93C5FD] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0B1F3A] disabled:opacity-50"
                       >
-                        {busy ? t('gsc.cancelling') : t('gsc.cancelRequest')}
+                        {busy ? '…' : 'Cancel Request'}
                       </button>
                     )}
-                  </li>
+                  </div>
                 )
               })}
-            </ul>
-          </div>
-        )}
-      </section>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

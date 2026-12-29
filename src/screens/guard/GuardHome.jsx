@@ -1299,6 +1299,7 @@ export default function GuardHome() {
               shifts={shifts}
               shiftsLoading={shiftsLoading}
               onShiftChanged={handleRefreshAll}
+              section={view === 'swap' ? 'swap' : 'shift'}
             />
           </div>
           <button
