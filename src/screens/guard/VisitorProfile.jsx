@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import GuardShell from '../../components/guard/GuardShell.jsx'
-import { formatShortDateTime } from '../../components/guard/guardHelpers.js'
-import { GuardShieldIcon, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
+import { formatShortDateTime, translateOccupation } from '../../components/guard/guardHelpers.js'
+import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import { useLanguage } from '../../context/languageHelpers.js'
@@ -22,15 +22,15 @@ import {
 
 function getShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function VisitorProfile() {
   const { visitorId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { user, refreshUser } = useAuth()
   const { lang, t, trErr } = useLanguage()
 
@@ -122,7 +122,7 @@ export default function VisitorProfile() {
     } finally {
       setProfileLoading(false)
     }
-  }, [isApprovedGuard, isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
 
   useEffect(() => {
     if (!isApprovedGuard || visitorId || !societyId) return undefined
@@ -149,7 +149,7 @@ export default function VisitorProfile() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [isApprovedGuard, visitorId, societyId, searchQuery])
+  }, [isApprovedGuard, visitorId, societyId, searchQuery, trErr])
 
   useEffect(() => {
     if (!isApprovedGuard || !visitorId) return undefined
@@ -189,7 +189,7 @@ export default function VisitorProfile() {
     return () => {
       cancelled = true
     }
-  }, [isApprovedGuard, isOnShift, visitorId])
+  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
 
   async function handleReturnIn() {
     if (!visitor || !societyId) return
@@ -397,8 +397,10 @@ export default function VisitorProfile() {
                         <span className="font-bold text-sm text-[#0B1F3A] truncate">
                           {item.name}
                         </span>
-                        {itemShield && (
+                        {itemShield === 'green' || itemShield === 'gold' ? (
                           <GuardShieldIcon variant={itemShield} className="w-4 h-[18px] shrink-0" />
+                        ) : (
+                          <PendingStatusBadge />
                         )}
                       </div>
                       <p className="text-xs text-[#475E7B] truncate">
@@ -488,8 +490,10 @@ export default function VisitorProfile() {
                       <h2 className="text-base font-bold text-[#0B1F3A] truncate">
                         {visitor.name}
                       </h2>
-                      {shieldVariant && (
+                      {shieldVariant === 'green' || shieldVariant === 'gold' ? (
                         <GuardShieldIcon variant={shieldVariant} className="w-5 h-6 shrink-0" />
+                      ) : (
+                        <PendingStatusBadge />
                       )}
                     </div>
                     <p className="text-xs font-medium text-[#475E7B]">

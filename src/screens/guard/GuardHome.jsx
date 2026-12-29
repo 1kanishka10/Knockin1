@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import GuardShiftControls from '../../components/GuardShiftControls.jsx'
 import GuardCameraStep from '../../components/guard/GuardCameraStep.jsx'
 import GuardLiveVisitsStep from '../../components/guard/GuardLiveVisitsStep.jsx'
 import GuardOtpStep from '../../components/guard/GuardOtpStep.jsx'
@@ -12,7 +11,9 @@ import {
   detectSpeakerLanguage,
   formatDestinationShort,
   getMissingVisitorFields,
+  isCurrentlyOnShift,
   matchVisitorByPhone,
+  translateOccupation,
 } from '../../components/guard/guardHelpers.js'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -48,10 +49,9 @@ const SILENCE_AUTO_STOP_MS = 1800
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
-  if (!hasVerifiedHouse && !visitor?.otpVerified) return null
   if (hasVerifiedHouse && visitor?.otpVerified) return 'green'
   if (hasVerifiedHouse) return 'gold'
-  return 'green'
+  return 'pending'
 }
 
 export default function GuardHome() {
@@ -74,6 +74,8 @@ export default function GuardHome() {
   const [shifts, setShifts] = useState([])
   const [shiftsLoading, setShiftsLoading] = useState(true)
   const [shiftsError, setShiftsError] = useState(null)
+
+  const computedOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
 
   // Live visits
   const [visits, setVisits] = useState([])
@@ -135,6 +137,7 @@ export default function GuardHome() {
   const otpRecognitionRef = useRef(null)
   const silenceTimerRef = useRef(null)
   const sessionTextRef = useRef('')
+  const autoMarkedInRef = useRef(new Set())
   const draftRef = useRef({
     name: '',
     nameHi: null,
@@ -226,7 +229,43 @@ export default function GuardHome() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [trErr])
+
+  const autoMarkEligibleVisits = useCallback(
+    async (rows) => {
+      if (!userIsOnShift || !Array.isArray(rows) || rows.length === 0) return
+      for (const visit of rows) {
+        if (!visit?.id || visit.gateStatus !== 'waiting') continue
+        if (autoMarkedInRef.current.has(visit.id)) continue
+
+        const isGeneral = visit.visitType === 'general'
+        const houseApproved =
+          !isGeneral && (visit.houses || []).some((h) => h.status === 'approved')
+        const generalOtpReady = isGeneral && visit.visitorOtpVerified === true
+        if (!houseApproved && !generalOtpReady) continue
+
+        autoMarkedInRef.current.add(visit.id)
+        try {
+          await markIn({ visitId: visit.id })
+          if (mountedRef.current) {
+            setVisits((prev) =>
+              prev.map((item) =>
+                item.id === visit.id
+                  ? { ...item, gateStatus: 'in', inAt: item.inAt || new Date().toISOString() }
+                  : item,
+              ),
+            )
+          }
+          if (isReturnVisit(visit)) {
+            sendVisitPush({ visitId: visit.id, event: 'return_in' }).catch(() => {})
+          }
+        } catch {
+          // Leave in set so we don't spam retries on DB-blocked transitions.
+        }
+      }
+    },
+    [userIsOnShift],
+  )
 
   const loadVisits = useCallback(
     async ({ silent = false } = {}) => {
@@ -238,6 +277,7 @@ export default function GuardHome() {
           setVisits(rows || [])
           setVisitsError(null)
         }
+        await autoMarkEligibleVisits(rows || [])
       } catch (err) {
         if (mountedRef.current) {
           setVisitsError({ raw: err?.message, fallback: 'gl.errLoadVisits' })
@@ -246,7 +286,7 @@ export default function GuardHome() {
         if (mountedRef.current && !silent) setVisitsLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId],
+    [userIsApprovedGuard, userSocietyId, trErr, autoMarkEligibleVisits],
   )
 
   useEffect(() => {
@@ -257,6 +297,7 @@ export default function GuardHome() {
         if (!cancelled) {
           setVisits(rows || [])
           setVisitsError(null)
+          autoMarkEligibleVisits(rows || [])
         }
       })
       .catch((err) => {
@@ -273,11 +314,27 @@ export default function GuardHome() {
         if (!cancelled) loadVisits({ silent: true })
       },
     })
+    const handleVisibilityOrFocus = () => {
+      if (!cancelled && document.visibilityState === 'visible') {
+        loadVisits({ silent: true })
+      }
+    }
+    window.addEventListener('focus', handleVisibilityOrFocus)
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus)
+    const pollTimer = setInterval(() => {
+      if (!cancelled && document.visibilityState === 'visible') {
+        loadVisits({ silent: true })
+      }
+    }, 4000)
+
     return () => {
       cancelled = true
+      clearInterval(pollTimer)
+      window.removeEventListener('focus', handleVisibilityOrFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
       subscription.unsubscribe()
     }
-  }, [userIsApprovedGuard, userSocietyId, loadVisits])
+  }, [userIsApprovedGuard, userSocietyId, loadVisits, trErr, autoMarkEligibleVisits])
 
   const loadSavedVisitors = useCallback(
     async (queryText = '') => {
@@ -295,7 +352,7 @@ export default function GuardHome() {
         if (mountedRef.current) setSavedLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId],
+    [userIsApprovedGuard, userSocietyId, trErr],
   )
 
   useEffect(() => {
@@ -400,7 +457,7 @@ export default function GuardHome() {
       const prompt = buildMissingPrompt(missing, activeLang)
       setStatusMessage(prompt)
       setVoiceError(null)
-      speakText(prompt, activeLang, 1.05)
+      speakText(prompt, activeLang, 0.95)
       return false
     }
 
@@ -620,11 +677,12 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) setSavedListening(true)
     }
-    recognition.onresult = async (event) => {
-      const raw = event.results?.[0]?.[0]?.transcript || ''
-      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+    recognition.onresult = (event) => {
+      const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
       if (!mountedRef.current) return
-      if (digits) {
+      const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
+      const looksLikePhone = digits.length >= 6 && !/\p{L}{3,}/u.test(raw)
+      if (looksLikePhone) {
         setSavedSearch(digits)
         if (digits.length === 10 && userSocietyId) {
           try {
@@ -638,7 +696,7 @@ export default function GuardHome() {
           }
         }
       } else {
-        setSavedSearch(raw.trim())
+        setSavedSearch(raw)
       }
     }
     recognition.onerror = (event) => {
@@ -698,8 +756,9 @@ export default function GuardHome() {
   }
 
   function handleReadAloud() {
-    const { text, lang } = buildReadbackSpeech({
-      language: speakerLang,
+    const readLang = lang === 'hi' ? 'hi-IN' : 'en-IN'
+    const { text, lang: speechLang } = buildReadbackSpeech({
+      language: readLang,
       name: name.trim(),
       nameHi,
       phone: phone.trim(),
@@ -709,7 +768,7 @@ export default function GuardHome() {
       houses,
     })
     setSpeaking(true)
-    speakText(text, lang, 1.1).finally(() => {
+    speakText(text, speechLang, 0.98).finally(() => {
       if (mountedRef.current) setSpeaking(false)
     })
   }
@@ -892,7 +951,20 @@ export default function GuardHome() {
         visitorPhotoPath: photoPath,
       })
 
-      setVisits((prev) => [visit, ...prev.filter((item) => item.id !== visit.id)])
+      let finalVisit = visit
+      // Auto mark-in immediately on submit for OTP-verified general visits
+      // (unverified general visits are blocked by DB trigger enforce_visit_gate_transition).
+      if (isGeneral && visitor.otpVerified && visit.gateStatus === 'waiting') {
+        autoMarkedInRef.current.add(visit.id)
+        try {
+          const marked = await markIn({ visitId: visit.id })
+          finalVisit = { ...visit, gateStatus: marked.gateStatus, inAt: marked.inAt }
+        } catch {
+          // Keep visit in waiting state if DB rejects transition.
+        }
+      }
+
+      setVisits((prev) => [finalVisit, ...prev.filter((item) => item.id !== finalVisit.id)])
       if (!isGeneral) {
         sendVisitPush({ visitId: visit.id }).catch(() => {})
       }
@@ -1367,6 +1439,9 @@ export default function GuardHome() {
           onMarkOut={handleMarkOut}
           onLoadResidents={handleLoadVisitResidents}
           onNewVisitor={() => handleSelectNav('home')}
+          onOpenVisit={(visit) =>
+            navigate(`/guard/visitor/${visit.visitorId}`, { state: { from: 'live' } })
+          }
         />
       )}
 
@@ -1391,6 +1466,7 @@ export default function GuardHome() {
               section="swap"
             />
           </div>
+
           <button
             type="button"
             onClick={() => handleSelectNav('home')}

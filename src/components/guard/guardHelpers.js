@@ -172,4 +172,22 @@ export function matchVisitorByPhone(visitors, rawPhone) {
   return visitors.find((v) => sanitizePhoneDigits(v.phone) === target) || null
 }
 
-export const OCCUPATION_OPTIONS = ['Delivery', 'Maid', 'Electrician', 'Plumber', 'Guest', 'Other']
+export const OCCUPATION_OPTIONS = [
+  'Delivery',
+  'Maid',
+  'Cook',
+  'Driver',
+  'Guest',
+  'Electrician',
+  'Plumber',
+  'Carpenter',
+  'Milkman',
+  'Newspaper',
+  'Laundry',
+  'Gardener',
+  'Courier',
+  'Cab',
+  'Tutor',
+  'Technician',
+  'Other',
+]

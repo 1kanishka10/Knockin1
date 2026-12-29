@@ -1,3 +1,5 @@
+import { useLanguage } from '../../context/languageHelpers.js'
+
 export function MenuPanelIcon({ className = 'w-[22px] h-[20px]' }) {
   return (
     <svg
@@ -53,6 +55,19 @@ export function GuardShieldIcon({ variant = 'green', className = 'w-6 h-7 shrink
         <path d="M7.5 7.5h9L15 5H9zM6 21c0-8 12-8 12 0z" />
       </g>
     </svg>
+  )
+}
+
+export function PendingStatusBadge({ declined = false, className = 'w-6 h-7 shrink-0' }) {
+  const { t } = useLanguage()
+  const label = declined ? t('gui.shieldDeclined') : t('gui.shieldPending')
+
+  return (
+    <GuardShieldIcon
+      variant={declined ? 'declined' : 'pending'}
+      className={className}
+      title={label}
+    />
   )
 }
 

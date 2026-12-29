@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLanguage } from '../../context/languageHelpers.js'
 import { RefreshIcon } from '../AppIcons.jsx'
 import VisitorPhoto from '../VisitorPhoto.jsx'
-import { formatShortDateTime } from './guardHelpers.js'
+import { formatShortDateTime, translateOccupation } from './guardHelpers.js'
 import { GuardShieldIcon, PhoneGlyph } from './GuardIcons.jsx'
 
 function getHouseChipClass(status) {
@@ -80,6 +80,7 @@ export default function GuardLiveVisitsStep({
   onMarkOut,
   onLoadResidents,
   onNewVisitor,
+  onOpenVisit,
 }) {
   const { lang, t } = useLanguage()
   const [filter, setFilter] = useState('all')
@@ -92,6 +93,67 @@ export default function GuardLiveVisitsStep({
 
   const waitingCount = (visits || []).filter((v) => v.gateStatus === 'waiting').length
   const insideCount = (visits || []).filter((v) => v.gateStatus === 'in').length
+
+  if (selectedSnapshot) {
+    const isGeneralSnap = selectedSnapshot.visitType === 'general'
+    const housesSnap = selectedSnapshot.houses || []
+    return (
+      <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
+        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <VisitorPhoto
+              path={selectedSnapshot.visitorPhotoPath}
+              alt={selectedSnapshot.visitorName}
+              className="w-20 h-20 rounded-[14px] object-cover border-2 border-[#93C5FD] bg-[#DCEEFF] shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-[#0B1F3A] truncate">
+                {selectedSnapshot.visitorName}
+              </h2>
+              <p className="text-xs font-medium text-[#0B1F3A]/80">
+                {translateOccupation(selectedSnapshot.purpose, t) || t('gui.visitorFallback')}
+              </p>
+              <p className="text-xs font-semibold text-[#0B1F3A] tabular-nums mt-0.5">
+                {selectedSnapshot.visitorPhone || t('gui.phoneNotProvided')}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-[14px] bg-[#DCEEFF] border border-[#93C5FD] p-3 text-xs flex flex-col gap-1.5 text-[#0B1F3A]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{t('gui.otpStatus')}</span>
+              <span className="font-semibold">
+                {selectedSnapshot.visitorOtpVerified ? t('status.verified') : t('status.pending')}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{t('gui.currentStatus')}</span>
+              <span className="font-semibold capitalize">{selectedSnapshot.gateStatus}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{t('gui.destination')}</span>
+              <span className="font-semibold text-right">
+                {isGeneralSnap
+                  ? t('gui.generalVisit')
+                  : housesSnap.map((h) => `${h.block}-${h.flat}`).join(', ') || t('gui.noneYet')}
+              </span>
+            </div>
+            <p className="text-[11px] text-[#0B1F3A]/70 pt-1 border-t border-[#93C5FD]/50">
+              {formatShortDateTime(selectedSnapshot.createdAt, lang)}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setSelectedSnapshot(null)}
+          className="shrink-0 w-full rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2.5 px-4 text-sm font-bold hover:brightness-95 active:scale-[0.99] transition"
+        >
+          {t('common.back')}
+        </button>
+      </main>
+    )
+  }
 
   return (
     <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden bg-[#F3F7FB]">
@@ -161,18 +223,34 @@ export default function GuardLiveVisitsStep({
             const decision = getVisitDecision(visit, t)
             const busy = actionVisitId === visit.id
             const isGeneral = visit.visitType === 'general'
+            const houses = visit.houses || []
             const isApproved = isGeneral
-              ? Boolean(visit.visitorOtpVerified)
-              : (visit.houses || []).some((h) => h.status === 'approved')
+              ? true
+              : houses.some((h) => h.status === 'approved')
+            const allDeclined =
+              !isGeneral &&
+              !isApproved &&
+              houses.length > 0 &&
+              houses.every((h) => h.status === 'rejected' || h.status === 'unexpected')
             const shieldVariant =
-              visit.visitorOtpVerified && (visit.gateStatus === 'in' || isApproved)
+              isApproved && visit.visitorOtpVerified
                 ? 'green'
                 : isApproved
                   ? 'gold'
-                  : null
+                  : allDeclined
+                    ? 'declined'
+                    : 'pending'
             const shieldTitle =
               shieldVariant === 'green' ? t('badge.complete') : t('badge.residentVerified')
             const residents = residentsByVisit[visit.id]
+
+            const handleCardClick = () => {
+              if (visit.visitorId && typeof onOpenVisit === 'function') {
+                onOpenVisit(visit)
+              } else {
+                setSelectedSnapshot(visit)
+              }
+            }
 
             return (
               <article
@@ -253,7 +331,10 @@ export default function GuardLiveVisitsStep({
                       )}
                       <button
                         type="button"
-                        onClick={() => onMarkIn(visit)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onMarkIn(visit)
+                        }}
                         disabled={busy || !decision.canMarkIn}
                         className="rounded-lg bg-[#0B1F3A] px-2.5 py-1 font-semibold text-white hover:bg-[#153055] disabled:opacity-40"
                       >
@@ -264,7 +345,10 @@ export default function GuardLiveVisitsStep({
                   {userIsOnShift && visit.gateStatus === 'in' && (
                     <button
                       type="button"
-                      onClick={() => onMarkOut(visit)}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onMarkOut(visit)
+                      }}
                       disabled={busy}
                       className="shrink-0 rounded-lg border border-[#CFE0F0] bg-[#EBF3FA] px-2.5 py-1 font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA] disabled:opacity-40"
                     >
