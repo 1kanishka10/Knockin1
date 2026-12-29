@@ -141,7 +141,7 @@ export default function CreateSociety() {
           {error && (
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3.5 text-base sm:text-lg font-bold text-red-800 shadow-sm"
             >
               {trErr(error, 'cs.errCreate')}
             </p>
@@ -157,9 +157,7 @@ export default function CreateSociety() {
               {t('cs.back')}
             </Link>
           </nav>
-          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-            <SignOutButton />
-          </div>
+          <SignOutButton />
         </div>
       </div>
     </main>

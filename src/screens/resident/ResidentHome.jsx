@@ -157,7 +157,7 @@ export default function ResidentHome() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              {t('rh.title')}
+              {user?.name || t('role.resident')}
             </h1>
           </div>
 
@@ -191,7 +191,13 @@ export default function ResidentHome() {
             <>
               <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-[#334E6F]">{t('rh.permission')}</span>
-                <strong className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold capitalize text-[#0B1F3A]">
+                <strong
+                  className={
+                    pushPermission === 'granted'
+                      ? 'inline-flex items-center rounded-full bg-green-600 px-3 py-0.5 text-base font-extrabold capitalize text-white'
+                      : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold capitalize text-[#0B1F3A]'
+                  }
+                >
                   {t(`perm.${pushPermission}`)}
                 </strong>
               </p>
@@ -217,7 +223,7 @@ export default function ResidentHome() {
           {pushError && (
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
             >
               {trErr(pushError.raw, pushError.fallback)}
             </p>
@@ -231,7 +237,7 @@ export default function ResidentHome() {
           {error && (
             <p
               role="alert"
-              className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+              className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
             >
               {trErr(error.raw, error.fallback)}
             </p>
@@ -262,19 +268,32 @@ export default function ResidentHome() {
                     <p className="text-base font-medium text-[#334E6F]">
                       {t('rh.time')} {formatDateTime(visit.createdAt)}
                     </p>
-                    <p className="text-base sm:text-lg text-[#0B1F3A]">
-                      {t('common.status')}:{' '}
-                      <strong
-                        className={
-                          myHouse?.status === 'approved'
-                            ? 'text-[#0284C7] font-extrabold'
-                            : 'text-[#0B1F3A] font-extrabold'
-                        }
-                      >
-                        {formatHouseStatus(myHouse?.status, t)}
-                      </strong>{' '}
-                      <span className="text-[#334E6F]">
-                        | {t('rh.gate')} {t(`status.${visit.gateStatus}`)}
+                    <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-2">
+                      <span>{t('common.status')}:</span>
+                      {!myHouse?.status || myHouse.status === 'pending' ? (
+                        <strong className="inline-flex items-center rounded-full bg-red-600 px-3 py-0.5 text-sm font-extrabold text-white">
+                          {formatHouseStatus(myHouse?.status, t)}
+                        </strong>
+                      ) : (
+                        <strong
+                          className={
+                            myHouse.status === 'approved'
+                              ? 'text-[#0284C7] font-extrabold'
+                              : 'text-[#0B1F3A] font-extrabold'
+                          }
+                        >
+                          {formatHouseStatus(myHouse.status, t)}
+                        </strong>
+                      )}
+                      <span className="text-[#334E6F] flex items-center gap-1.5">
+                        | {t('rh.gate')}{' '}
+                        {visit.gateStatus === 'waiting' ? (
+                          <span className="inline-flex items-center rounded-full bg-red-600 px-2.5 py-0.5 text-xs sm:text-sm font-extrabold uppercase text-white">
+                            {t(`status.${visit.gateStatus}`)}
+                          </span>
+                        ) : (
+                          <span>{t(`status.${visit.gateStatus}`)}</span>
+                        )}
                       </span>
                     </p>
                     <Link
@@ -290,9 +309,7 @@ export default function ResidentHome() {
           )}
         </section>
 
-        <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
-          <SignOutButton />
-        </div>
+        <SignOutButton />
       </div>
     </main>
   )

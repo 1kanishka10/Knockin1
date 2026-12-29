@@ -24,11 +24,23 @@ export default function SignOutButton() {
   }
 
   return (
-    <div>
-      <button type="button" onClick={handleSignOut} disabled={busy}>
+    <div className="flex flex-col items-center gap-2">
+      <button
+        type="button"
+        onClick={handleSignOut}
+        disabled={busy}
+        className="inline-flex min-h-11 items-center justify-center rounded-xl bg-red-600 px-5 py-2 text-sm sm:text-base font-bold text-white shadow-sm hover:bg-red-700 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-300 transition disabled:opacity-50 disabled:cursor-not-allowed"
+      >
         {busy ? t('common.signingOut') : t('common.signOut')}
       </button>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="w-full rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base font-bold text-red-800"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

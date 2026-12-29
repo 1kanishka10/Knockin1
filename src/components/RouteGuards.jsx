@@ -14,12 +14,23 @@ function AuthLoading() {
 function AuthError({ message, onRetry }) {
   const { t, trErr } = useLanguage()
   return (
-    <main className="p-4 flex flex-col gap-3">
-      <h1>Knockin</h1>
-      <p role="alert">{trErr(message)}</p>
-      <button type="button" onClick={onRetry}>
-        {t('common.retry')}
-      </button>
+    <main className="min-h-dvh w-full bg-[#F0F7FF] p-5 flex flex-col items-center justify-center gap-4">
+      <div className="w-full max-w-md rounded-3xl bg-white border border-[#BAE6FD] p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
+        <h1 className="text-2xl font-extrabold text-[#0B1F3A]">Knockin</h1>
+        <p
+          role="alert"
+          className="rounded-2xl bg-red-50 border-2 border-red-500 px-4 py-3 text-base sm:text-lg font-bold text-red-800"
+        >
+          {trErr(message)}
+        </p>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] transition"
+        >
+          {t('common.retry')}
+        </button>
+      </div>
     </main>
   )
 }
