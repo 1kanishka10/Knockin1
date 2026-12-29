@@ -172,17 +172,34 @@ function WaitingVisitCallResidents({ visitId }) {
   if (!loaded || residents.length === 0) return null
 
   return (
-    <div className="flex flex-col gap-1 border-t pt-1">
-      <p className="text-xs font-medium">Call resident:</p>
-      <ul className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2 border-t-2 border-[#BAE6FD] pt-3 mt-1">
+      <p className="text-sm sm:text-base font-bold text-[#334E6F]">Call resident:</p>
+      <ul className="flex flex-col gap-2">
         {residents.map((resident) => (
-          <li key={`${resident.houseId}-${resident.userId}`} className="text-sm">
+          <li key={`${resident.houseId}-${resident.userId}`} className="text-base">
             {resident.phone ? (
-              <a href={`tel:${resident.phone}`}>
-                Call {resident.name} ({resident.block}-{resident.flat}: {resident.phone})
+              <a
+                href={`tel:${resident.phone}`}
+                className="flex min-h-12 items-center gap-2.5 rounded-xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-2.5 text-base font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition break-words"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-5 w-5 shrink-0 text-[#0284C7]"
+                >
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92Z" />
+                </svg>
+                <span>
+                  Call {resident.name} ({resident.block}-{resident.flat}: {resident.phone})
+                </span>
               </a>
             ) : (
-              <span>
+              <span className="block rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base font-medium text-[#334E6F]">
                 {resident.name} ({resident.block}-{resident.flat}) — phone not available
               </span>
             )}
@@ -994,25 +1011,55 @@ export default function GuardHome() {
     const busy = actionVisitId === visit.id
 
     return (
-      <div className="flex flex-col gap-1">
-        <p>
-          <strong>Gate status:</strong> {visit.gateStatus}
-          {visit.inAt ? ` (IN: ${formatDateTime(visit.inAt)})` : ''}
-          {visit.outAt ? ` (OUT: ${formatDateTime(visit.outAt)})` : ''}
+      <div className="flex flex-col gap-3 pt-2 border-t border-[#BAE6FD]">
+        <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-x-2 gap-y-1">
+          <strong className="font-bold">Gate status:</strong>{' '}
+          <span className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]">
+            {visit.gateStatus}
+          </span>
+          {visit.inAt ? (
+            <span className="text-sm sm:text-base font-medium text-[#334E6F]">
+              {` (IN: ${formatDateTime(visit.inAt)})`}
+            </span>
+          ) : (
+            ''
+          )}
+          {visit.outAt ? (
+            <span className="text-sm sm:text-base font-medium text-[#334E6F]">
+              {` (OUT: ${formatDateTime(visit.outAt)})`}
+            </span>
+          ) : (
+            ''
+          )}
         </p>
 
         {visit.visitType === 'houses' ? (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-2">
             {(visit.houses || []).map((house) => (
-              <li key={house.houseId}>
-                {house.block}-{house.flat}:{' '}
-                <strong>{formatHouseStatusLabel(house.status)}</strong>
+              <li
+                key={house.houseId}
+                className="rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base sm:text-lg text-[#0B1F3A]"
+              >
+                <span className="font-semibold">
+                  {house.block}-{house.flat}:{' '}
+                </span>
+                <strong
+                  className={
+                    house.status === 'unexpected'
+                      ? 'font-extrabold underline decoration-2 text-[#0B1F3A]'
+                      : house.status === 'approved'
+                        ? 'font-extrabold text-[#0284C7]'
+                        : 'font-bold text-[#0B1F3A]'
+                  }
+                >
+                  {formatHouseStatusLabel(house.status)}
+                </strong>
                 {house.note ? ` — ${house.note}` : ''}
               </li>
             ))}
           </ul>
         ) : (
-          <p>
+          <p className="rounded-xl bg-[#F0F7FF] border border-[#BAE6FD] px-3.5 py-2.5 text-base sm:text-lg text-[#0B1F3A]">
             <strong>Type:</strong> General visit (OTP:{' '}
             {visit.visitorOtpVerified ? 'Verified' : 'Not verified'})
           </p>
@@ -1020,11 +1067,14 @@ export default function GuardHome() {
 
         {visit.gateStatus === 'waiting' && (
           <>
-            <p>{decision.note}</p>
+            <p className="rounded-xl bg-[#E0F2FE] border border-[#7DD3FC] px-3.5 py-2.5 text-base font-semibold text-[#0B1F3A]">
+              {decision.note}
+            </p>
             <button
               type="button"
               onClick={() => handleMarkIn(visit)}
               disabled={busy || !decision.canMarkIn}
+              className="min-h-14 w-full rounded-2xl bg-[#0B1F3A] px-5 py-3.5 text-lg sm:text-xl font-bold text-white shadow-md shadow-[#0B1F3A]/20 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {busy ? 'Updating...' : 'Mark IN'}
             </button>
@@ -1033,7 +1083,12 @@ export default function GuardHome() {
         )}
 
         {visit.gateStatus === 'in' && (
-          <button type="button" onClick={() => handleMarkOut(visit)} disabled={busy}>
+          <button
+            type="button"
+            onClick={() => handleMarkOut(visit)}
+            disabled={busy}
+            className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#0B1F3A] px-5 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+          >
             {busy ? 'Updating...' : 'Mark OUT'}
           </button>
         )}
@@ -1042,475 +1097,842 @@ export default function GuardHome() {
   }
 
   return (
-    <main className="p-4 flex flex-col gap-3">
-      <h1>guard/GuardHome</h1>
+    <main className="min-h-dvh w-full bg-[#F0F7FF] flex flex-col">
+      <header className="relative overflow-hidden bg-[#0B1F3A] px-5 pt-8 pb-16 rounded-b-[2.5rem] shadow-xl shadow-[#0B1F3A]/15">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 -right-14 h-52 w-52 rounded-full bg-[#38BDF8]/20 blur-2xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 -left-14 h-48 w-48 rounded-full bg-[#7DD3FC]/15 blur-2xl"
+        />
 
-      {user?.isOnShift ? (
-        <>
-          <p>You are on shift.</p>
-          {user?.societyName && <p>Society: {user.societyName}</p>}
-
-          <section className="border p-2 flex flex-col gap-2">
-            <h2>Saved Visitors</h2>
-            <form onSubmit={handleProfileSearchSubmit} className="flex gap-2">
-              <input
-                type="search"
-                placeholder="Search name or phone (e.g. Maid Sunita)"
-                value={profileSearch}
-                onChange={(e) => setProfileSearch(e.target.value)}
-                disabled={profileSearchBusy}
-                className="flex-1 border p-1"
-              />
-              <button type="submit" disabled={profileSearchBusy}>
-                {profileSearchBusy ? 'Searching...' : 'Search'}
-              </button>
-            </form>
-            <Link to="/guard/visitor">Browse all saved profiles</Link>
-            {profileSearchError && <p role="alert">{profileSearchError}</p>}
-          </section>
-
-          {profileMatches.length > 0 && (
-            <section className="border p-2 flex flex-col gap-2">
-              <h3>
-                {profileMatchContext === 'voice_new_details'
-                  ? 'Saved profile found'
-                  : 'Matching saved profiles — pick one'}
-              </h3>
-              {profileMatchContext === 'voice_new_details' && (
-                <p>Open a saved profile below, or continue with the new visit form.</p>
-              )}
-              <ul className="flex flex-col gap-2">
-                {profileMatches.map((match) => {
-                  const badge = getVisitorBadge(match)
-                  return (
-                    <li key={match.id} className="border p-2 flex gap-3 items-center">
-                      <VisitorPhoto
-                        path={match.photoUrl}
-                        alt={match.name}
-                        className="w-16 h-16 object-cover border shrink-0"
-                      />
-                      <div className="flex-1 flex flex-col gap-1">
-                        <p>
-                          <strong>{match.name}</strong>
-                          {match.occupation ? ` — ${match.occupation}` : ''}
-                        </p>
-                        <p>Phone: {match.phone || 'Not provided'}</p>
-                        <div className="flex gap-2 items-center flex-wrap">
-                          {badge && <span className={badge.className}>{badge.label}</span>}
-                          <span>{match.activeVisit ? 'Inside' : 'Outside'}</span>
-                        </div>
-                        <Link to={`/guard/visitor/${match.id}`}>Open profile</Link>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileMatches([])
-                  setProfileMatchContext(null)
-                }}
+        <div className="relative mx-auto w-full max-w-2xl flex flex-col gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#E0F2FE] text-[#0B1F3A] shadow-md ring-2 ring-[#7DD3FC]/50">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-8 w-8"
               >
-                Dismiss matches
-              </button>
-            </section>
+                <path d="M4 20h16" />
+                <path d="M6 20V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15" />
+                <circle cx="14.5" cy="12" r="1.2" fill="currentColor" stroke="none" />
+                <path d="M2.5 9.5c.8-1 1.8-1.5 2.5-1.5" />
+                <path d="M21.5 9.5c-.8-1-1.8-1.5-2.5-1.5" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-none">
+                Knockin
+              </p>
+              <h1 className="mt-1 text-base sm:text-lg font-semibold text-[#BAE6FD] truncate">
+                Guard Home
+              </h1>
+            </div>
+          </div>
+
+          {user?.isOnShift ? (
+            <div className="flex flex-wrap items-center gap-2.5">
+              <p className="inline-flex items-center gap-2 rounded-full bg-[#E0F2FE] px-4 py-1.5 text-base sm:text-lg font-extrabold text-[#0B1F3A]">
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#0284C7]" />
+                You are on shift.
+              </p>
+              {user?.societyName && (
+                <p className="rounded-full bg-white/15 border border-[#7DD3FC]/40 px-4 py-1.5 text-base sm:text-lg font-semibold text-white">
+                  Society: {user.societyName}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="inline-flex self-start items-center gap-2 rounded-full bg-white/15 border border-[#BAE6FD]/40 px-4 py-2 text-lg font-bold text-white">
+              <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-[#BAE6FD]" />
+              You are off shift
+            </p>
           )}
+        </div>
+      </header>
 
-          {step === 'entry' && (
-            <section className="flex flex-col gap-3">
-              <h2>New Visitor Entry</h2>
+      <div className="relative -mt-8 mx-auto w-full max-w-2xl px-4 sm:px-6 pb-10 flex flex-col gap-5">
+        {user?.isOnShift && (
+          <>
+            {profileMatches.length > 0 && (
+              <section className="rounded-[1.75rem] bg-white border-2 border-[#0284C7] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/10 flex flex-col gap-4">
+                <h3 className="text-xl sm:text-2xl font-extrabold text-[#0B1F3A]">
+                  {profileMatchContext === 'voice_new_details'
+                    ? 'Saved profile found'
+                    : 'Matching saved profiles — pick one'}
+                </h3>
+                {profileMatchContext === 'voice_new_details' && (
+                  <p className="text-base sm:text-lg font-medium text-[#334E6F]">
+                    Open a saved profile below, or continue with the new visit form.
+                  </p>
+                )}
+                <ul className="flex flex-col gap-3">
+                  {profileMatches.map((match) => {
+                    const badge = getVisitorBadge(match)
+                    return (
+                      <li
+                        key={match.id}
+                        className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex gap-3.5 items-start"
+                      >
+                        <VisitorPhoto
+                          path={match.photoUrl}
+                          alt={match.name}
+                          className="w-20 h-20 object-cover rounded-2xl border-2 border-[#7DD3FC] bg-white shrink-0"
+                        />
+                        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                          <p className="text-lg font-bold text-[#0B1F3A] break-words">
+                            <strong>{match.name}</strong>
+                            {match.occupation ? ` — ${match.occupation}` : ''}
+                          </p>
+                          <p className="text-base font-medium text-[#334E6F]">
+                            Phone: {match.phone || 'Not provided'}
+                          </p>
+                          <div className="flex gap-2 items-center flex-wrap">
+                            {badge && <span className={badge.className}>{badge.label}</span>}
+                            <span className="inline-flex items-center rounded-full bg-white border border-[#7DD3FC] px-3 py-0.5 text-sm font-bold text-[#0B1F3A]">
+                              {match.activeVisit ? 'Inside' : 'Outside'}
+                            </span>
+                          </div>
+                          <Link
+                            to={`/guard/visitor/${match.id}`}
+                            className="mt-1 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#0B1F3A] px-4 py-2 text-base font-bold text-white hover:bg-[#132F55] transition"
+                          >
+                            Open profile
+                          </Link>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProfileMatches([])
+                    setProfileMatchContext(null)
+                  }}
+                  className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition"
+                >
+                  Dismiss matches
+                </button>
+              </section>
+            )}
 
-              <div className="border p-2 flex flex-col gap-2">
-                <label className="flex flex-col gap-1">
-                  <span>Speech language</span>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    disabled={listening || parsing}
-                  >
-                    <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
-                    <option value="en-IN">English (en-IN)</option>
-                  </select>
-                </label>
+            {step === 'entry' && (
+              <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-6">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
+                  New Visitor Entry
+                </h2>
 
-                <div className="flex gap-2">
-                  {listening ? (
-                    <button type="button" onClick={stopVoiceListening}>
-                      Stop listening
-                    </button>
-                  ) : (
-                    <button type="button" onClick={handleStartVoice} disabled={parsing}>
-                      {parsing ? 'Parsing...' : 'Tap mic & speak'}
-                    </button>
+                <div className="rounded-3xl bg-[#E0F2FE] border-2 border-[#7DD3FC] p-5 sm:p-6 flex flex-col gap-5">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
+                      Speech language
+                    </span>
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                      disabled={listening || parsing}
+                      className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      <option value="hi-IN">Hindi / Hinglish (hi-IN)</option>
+                      <option value="en-IN">English (en-IN)</option>
+                    </select>
+                  </label>
+
+                  <div className="flex flex-col items-center gap-4 py-2">
+                    <div className="relative flex items-center justify-center">
+                      {listening && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-full bg-[#38BDF8]/40 animate-ping"
+                        />
+                      )}
+                      {listening ? (
+                        <button
+                          type="button"
+                          onClick={stopVoiceListening}
+                          className="relative flex h-44 w-44 sm:h-52 sm:w-52 flex-col items-center justify-center gap-3 rounded-full bg-[#0284C7] text-white shadow-2xl shadow-[#0B1F3A]/35 ring-8 ring-[#7DD3FC] hover:bg-[#0369A1] active:scale-95 focus-visible:outline-none focus-visible:ring-8 focus-visible:ring-[#0B1F3A] transition px-4 text-center"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            className="h-16 w-16 sm:h-20 sm:w-20"
+                          >
+                            <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                          </svg>
+                          <span className="text-xl sm:text-2xl font-extrabold leading-tight">
+                            Stop listening
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleStartVoice}
+                          disabled={parsing}
+                          className="relative flex h-44 w-44 sm:h-52 sm:w-52 flex-col items-center justify-center gap-3 rounded-full bg-[#0B1F3A] text-white shadow-2xl shadow-[#0B1F3A]/35 ring-8 ring-white hover:bg-[#132F55] active:scale-95 focus-visible:outline-none focus-visible:ring-8 focus-visible:ring-[#38BDF8] transition disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100 px-4 text-center"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-16 w-16 sm:h-20 sm:w-20 text-[#7DD3FC]"
+                          >
+                            <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
+                            <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+                            <line x1="12" y1="19" x2="12" y2="22" />
+                            <line x1="8" y1="22" x2="16" y2="22" />
+                          </svg>
+                          <span className="text-xl sm:text-2xl font-extrabold leading-tight">
+                            {parsing ? 'Parsing...' : 'Tap mic & speak'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+
+                    {listening && (
+                      <p className="w-full rounded-2xl bg-white border-2 border-[#0284C7] px-4 py-3 text-center text-base sm:text-lg font-bold text-[#0B1F3A]">
+                        Listening... Speak name, phone, occupation, and flat(s) or general.
+                      </p>
+                    )}
+
+                    {transcript && !listening && (
+                      <button
+                        type="button"
+                        onClick={() => runParseTranscript(transcript)}
+                        disabled={parsing}
+                        className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        Parse transcript
+                      </button>
+                    )}
+                  </div>
+
+                  <label className="flex flex-col gap-2">
+                    <span className="text-base sm:text-lg font-bold text-[#0B1F3A]">
+                      Transcript
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={transcript}
+                      onChange={(e) => setTranscript(e.target.value)}
+                      disabled={listening || parsing}
+                      className="w-full rounded-2xl border-2 border-[#7DD3FC] bg-white px-4 py-3 text-lg font-medium text-[#0B1F3A] focus:border-[#0B1F3A] focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </label>
+
+                  {voiceError && (
+                    <p
+                      role="alert"
+                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                    >
+                      {voiceError}
+                    </p>
                   )}
-                  {transcript && !listening && (
+                </div>
+
+                <form onSubmit={handleProceedToConfirm} className="flex flex-col gap-5">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-lg font-bold text-[#0B1F3A]">
+                      Visitor name (Roman script)
+                    </span>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      disabled={parsing || saving}
+                      required
+                      className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-2">
+                    <span className="text-lg font-bold text-[#0B1F3A]">
+                      Phone number
+                    </span>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      disabled={parsing || saving}
+                      required
+                      className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold tabular-nums tracking-wide text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </label>
+
+                  <label className="flex flex-col gap-2">
+                    <span className="text-lg font-bold text-[#0B1F3A]">
+                      Occupation / purpose (Roman script)
+                    </span>
+                    <input
+                      type="text"
+                      value={occupation}
+                      onChange={(e) => setOccupation(e.target.value)}
+                      disabled={parsing || saving}
+                      required
+                      className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-xl font-semibold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </label>
+
+                  <fieldset className="rounded-2xl border-2 border-[#BAE6FD] bg-[#F0F7FF]/60 p-4 flex flex-col gap-3">
+                    <legend className="px-2 text-lg font-bold text-[#0B1F3A]">
+                      Destination
+                    </legend>
+                    <label
+                      className={
+                        visitType === 'houses'
+                          ? 'flex items-center gap-3 min-h-14 rounded-2xl border-2 border-[#0B1F3A] bg-[#E0F2FE] px-4 py-3 text-lg font-bold text-[#0B1F3A] cursor-pointer transition'
+                          : 'flex items-center gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-white px-4 py-3 text-lg font-semibold text-[#0B1F3A] cursor-pointer hover:border-[#7DD3FC] transition'
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="visitType"
+                        value="houses"
+                        checked={visitType === 'houses'}
+                        onChange={() => setVisitType('houses')}
+                        className="h-5 w-5 shrink-0 accent-[#0B1F3A]"
+                      />
+                      <span>Specific flat(s)</span>
+                    </label>
+                    <label
+                      className={
+                        visitType === 'general'
+                          ? 'flex items-center gap-3 min-h-14 rounded-2xl border-2 border-[#0B1F3A] bg-[#E0F2FE] px-4 py-3 text-lg font-bold text-[#0B1F3A] cursor-pointer transition'
+                          : 'flex items-center gap-3 min-h-14 rounded-2xl border-2 border-[#BAE6FD] bg-white px-4 py-3 text-lg font-semibold text-[#0B1F3A] cursor-pointer hover:border-[#7DD3FC] transition'
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="visitType"
+                        value="general"
+                        checked={visitType === 'general'}
+                        onChange={() => setVisitType('general')}
+                        className="h-5 w-5 shrink-0 accent-[#0B1F3A]"
+                      />
+                      <span>General (society / common area — OTP compulsory)</span>
+                    </label>
+
+                    {visitType === 'houses' && (
+                      <div className="flex flex-col gap-3 pt-1">
+                        {houses.map((house, idx) => (
+                          <div
+                            key={idx}
+                            className="flex flex-col sm:flex-row gap-2.5 rounded-2xl bg-white border border-[#BAE6FD] p-3"
+                          >
+                            <div className="grid grid-cols-2 gap-2.5 flex-1">
+                              <input
+                                type="text"
+                                aria-label={`Block ${idx + 1}`}
+                                placeholder="Block (e.g. A)"
+                                value={house.block}
+                                onChange={(e) => handleHouseChange(idx, 'block', e.target.value)}
+                                className="min-h-14 w-full min-w-0 rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] placeholder:text-base placeholder:font-medium placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD]"
+                              />
+                              <input
+                                type="text"
+                                aria-label={`Flat ${idx + 1}`}
+                                placeholder="Flat (e.g. 302)"
+                                value={house.flat}
+                                onChange={(e) => handleHouseChange(idx, 'flat', e.target.value)}
+                                className="min-h-14 w-full min-w-0 rounded-xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-3 py-2.5 text-lg font-bold text-[#0B1F3A] placeholder:text-base placeholder:font-medium placeholder:text-[#334E6F]/60 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD]"
+                              />
+                            </div>
+                            {houses.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveHouse(idx)}
+                                className="min-h-14 rounded-xl bg-white border-2 border-[#0B1F3A]/25 px-4 py-2.5 text-base sm:text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={handleAddHouse}
+                          className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition"
+                        >
+                          Add another flat
+                        </button>
+                      </div>
+                    )}
+                  </fieldset>
+
+                  <div className="[&_section]:rounded-2xl [&_section]:border-2 [&_section]:border-[#7DD3FC] [&_section]:bg-[#F0F7FF] [&_section]:p-4 [&_section]:flex [&_section]:flex-col [&_section]:gap-3 [&_span]:text-lg [&_span]:font-bold [&_span]:text-[#0B1F3A] [&_video]:w-full [&_video]:max-w-sm [&_video]:rounded-2xl [&_video]:border-2 [&_video]:border-[#0B1F3A] [&_video]:mx-auto [&_img]:w-44 [&_img]:h-44 [&_img]:object-cover [&_img]:rounded-2xl [&_img]:border-2 [&_img]:border-[#0B1F3A] [&_img]:mx-auto [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-[#E0F2FE] [&_button]:border-2 [&_button]:border-[#0B1F3A] [&_button]:px-5 [&_button]:py-3 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:bg-[#BAE6FD] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_div.flex.gap-2]:flex-col sm:[&_div.flex.gap-2]:flex-row [&_p[role=alert]]:rounded-2xl [&_p[role=alert]]:bg-white [&_p[role=alert]]:border-2 [&_p[role=alert]]:border-[#0B1F3A] [&_p[role=alert]]:border-l-8 [&_p[role=alert]]:px-4 [&_p[role=alert]]:py-3 [&_p[role=alert]]:text-base [&_p[role=alert]]:font-bold [&_p[role=alert]]:text-[#0B1F3A]">
+                    <LiveCamera
+                      key={cameraResetKey}
+                      label="Visitor live photo (required)"
+                      facingMode="environment"
+                      alt="Captured visitor preview"
+                      disabled={saving}
+                      onCapture={handlePhotoCapture}
+                      previewUrl={photoPreviewUrl}
+                    />
+                  </div>
+
+                  {formError && (
+                    <p
+                      role="alert"
+                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                    >
+                      {formError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={parsing || saving}
+                    className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl sm:text-2xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+                  >
+                    Review &amp; read aloud
+                  </button>
+                </form>
+              </section>
+            )}
+
+            {step === 'confirm' && (
+              <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
+                  Confirm Visitor Details
+                </h2>
+
+                {photoPreviewUrl && (
+                  <img
+                    src={photoPreviewUrl}
+                    alt="Captured visitor preview"
+                    className="w-44 h-44 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
+                  />
+                )}
+
+                <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-2.5 text-lg sm:text-xl text-[#0B1F3A]">
+                  <p>
+                    <strong>Name:</strong> {name.trim()}
+                  </p>
+                  <p>
+                    <strong>Phone:</strong> {phone.trim()}
+                  </p>
+                  <p>
+                    <strong>Occupation:</strong> {occupation.trim()}
+                  </p>
+                  <p>
+                    <strong>Destination:</strong> {destinationLabel}
+                  </p>
+                </div>
+
+                {isGeneralVisit ? (
+                  <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A]">
+                    General visit: no resident request is sent. OTP verification is compulsory.
+                  </p>
+                ) : (
+                  <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3.5 text-lg font-bold text-[#0B1F3A]">
+                    Do you want to verify this phone number by OTP?
+                  </p>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    type="button"
+                    onClick={speakConfirmation}
+                    disabled={saving}
+                    className="min-h-14 flex-1 rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {speaking ? 'Speaking...' : 'Read aloud again'}
+                  </button>
+                  {speaking && (
                     <button
                       type="button"
-                      onClick={() => runParseTranscript(transcript)}
-                      disabled={parsing}
+                      onClick={() => {
+                        stopSpeaking()
+                        setSpeaking(false)
+                      }}
+                      className="min-h-14 flex-1 rounded-2xl bg-white border-2 border-[#0B1F3A] px-5 py-3 text-lg font-bold text-[#0B1F3A] hover:bg-[#F0F7FF] transition"
                     >
-                      Parse transcript
+                      Stop speaking
                     </button>
                   )}
                 </div>
 
-                {listening && (
-                  <p>Listening... Speak name, phone, occupation, and flat(s) or general.</p>
+                {formError && (
+                  <p
+                    role="alert"
+                    className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                  >
+                    {formError}
+                  </p>
                 )}
 
-                <label className="flex flex-col gap-1">
-                  <span>Transcript</span>
-                  <textarea
-                    rows={2}
-                    value={transcript}
-                    onChange={(e) => setTranscript(e.target.value)}
-                    disabled={listening || parsing}
-                  />
-                </label>
-
-                {voiceError && <p role="alert">{voiceError}</p>}
-              </div>
-
-              <form onSubmit={handleProceedToConfirm} className="flex flex-col gap-3">
-                <label className="flex flex-col gap-1">
-                  <span>Visitor name (Roman script)</span>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    disabled={parsing || saving}
-                    required
-                  />
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span>Phone number</span>
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    disabled={parsing || saving}
-                    required
-                  />
-                </label>
-
-                <label className="flex flex-col gap-1">
-                  <span>Occupation / purpose (Roman script)</span>
-                  <input
-                    type="text"
-                    value={occupation}
-                    onChange={(e) => setOccupation(e.target.value)}
-                    disabled={parsing || saving}
-                    required
-                  />
-                </label>
-
-                <fieldset className="border p-2 flex flex-col gap-2">
-                  <legend>Destination</legend>
-                  <label className="flex gap-2">
-                    <input
-                      type="radio"
-                      name="visitType"
-                      value="houses"
-                      checked={visitType === 'houses'}
-                      onChange={() => setVisitType('houses')}
-                    />
-                    <span>Specific flat(s)</span>
-                  </label>
-                  <label className="flex gap-2">
-                    <input
-                      type="radio"
-                      name="visitType"
-                      value="general"
-                      checked={visitType === 'general'}
-                      onChange={() => setVisitType('general')}
-                    />
-                    <span>General (society / common area — OTP compulsory)</span>
-                  </label>
-
-                  {visitType === 'houses' && (
-                    <div className="flex flex-col gap-2">
-                      {houses.map((house, idx) => (
-                        <div key={idx} className="flex gap-2">
-                          <input
-                            type="text"
-                            aria-label={`Block ${idx + 1}`}
-                            placeholder="Block (e.g. A)"
-                            value={house.block}
-                            onChange={(e) => handleHouseChange(idx, 'block', e.target.value)}
-                          />
-                          <input
-                            type="text"
-                            aria-label={`Flat ${idx + 1}`}
-                            placeholder="Flat (e.g. 302)"
-                            value={house.flat}
-                            onChange={(e) => handleHouseChange(idx, 'flat', e.target.value)}
-                          />
-                          {houses.length > 1 && (
-                            <button type="button" onClick={() => handleRemoveHouse(idx)}>
-                              Remove
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                      <button type="button" onClick={handleAddHouse}>
-                        Add another flat
-                      </button>
-                    </div>
-                  )}
-                </fieldset>
-
-                <LiveCamera
-                  key={cameraResetKey}
-                  label="Visitor live photo (required)"
-                  facingMode="environment"
-                  alt="Captured visitor preview"
-                  disabled={saving}
-                  onCapture={handlePhotoCapture}
-                  previewUrl={photoPreviewUrl}
-                />
-
-                {formError && <p role="alert">{formError}</p>}
-
-                <button type="submit" disabled={parsing || saving}>
-                  Review &amp; read aloud
-                </button>
-              </form>
-            </section>
-          )}
-
-          {step === 'confirm' && (
-            <section className="border p-2 flex flex-col gap-2">
-              <h2>Confirm Visitor Details</h2>
-              {photoPreviewUrl && (
-                <img src={photoPreviewUrl} alt="Captured visitor preview" className="w-40" />
-              )}
-              <p>
-                <strong>Name:</strong> {name.trim()}
-              </p>
-              <p>
-                <strong>Phone:</strong> {phone.trim()}
-              </p>
-              <p>
-                <strong>Occupation:</strong> {occupation.trim()}
-              </p>
-              <p>
-                <strong>Destination:</strong> {destinationLabel}
-              </p>
-
-              {isGeneralVisit ? (
-                <p>General visit: no resident request is sent. OTP verification is compulsory.</p>
-              ) : (
-                <p>Do you want to verify this phone number by OTP?</p>
-              )}
-
-              <div className="flex gap-2">
-                <button type="button" onClick={speakConfirmation} disabled={saving}>
-                  {speaking ? 'Speaking...' : 'Read aloud again'}
-                </button>
-                {speaking && (
+                <div className="flex flex-col gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       stopSpeaking()
                       setSpeaking(false)
+                      setOtpError(null)
+                      setStep('otp')
                     }}
+                    disabled={saving}
+                    className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Stop speaking
+                    {isGeneralVisit ? 'Verify OTP (required)' : 'Yes, verify OTP'}
                   </button>
-                )}
-              </div>
+                  {!isGeneralVisit && (
+                    <button
+                      type="button"
+                      onClick={() => persistVisitorAndVisit({ verifyOtp: false })}
+                      disabled={saving}
+                      className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {saving ? 'Saving & sending request...' : 'No, send request as unverified'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopSpeaking()
+                      setSpeaking(false)
+                      setSavedVisitor(null)
+                      setStep('entry')
+                    }}
+                    disabled={saving}
+                    className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Back to edit
+                  </button>
+                </div>
+              </section>
+            )}
 
-              {formError && <p role="alert">{formError}</p>}
+            {step === 'otp' && (
+              <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
+                  Verify Phone OTP
+                </h2>
 
-              <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopSpeaking()
-                    setSpeaking(false)
-                    setOtpError(null)
-                    setStep('otp')
-                  }}
-                  disabled={saving}
-                >
-                  {isGeneralVisit ? 'Verify OTP (required)' : 'Yes, verify OTP'}
-                </button>
+                <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1.5 text-lg text-[#0B1F3A]">
+                  <p>
+                    Phone: <strong className="tabular-nums">{phone.trim()}</strong>
+                  </p>
+                  <p className="font-semibold text-[#334E6F]">Simulated OTP: {SIMULATED_OTP}</p>
+                  {isGeneralVisit && (
+                    <p className="mt-1 font-bold text-[#0B1F3A]">
+                      OTP is compulsory for general visits.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-3xl bg-[#E0F2FE] border-2 border-[#7DD3FC] p-5 flex flex-col items-center gap-3">
+                  <div className="relative flex items-center justify-center">
+                    {otpListening && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[#38BDF8]/40 animate-ping"
+                      />
+                    )}
+                    {otpListening ? (
+                      <button
+                        type="button"
+                        onClick={stopOtpListening}
+                        className="relative flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-full bg-[#0284C7] text-white shadow-xl ring-8 ring-[#7DD3FC] hover:bg-[#0369A1] active:scale-95 transition px-3 text-center"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          className="h-14 w-14"
+                        >
+                          <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                        </svg>
+                        <span className="text-xl font-extrabold leading-tight">Stop listening</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleStartOtpSpeech}
+                        disabled={saving}
+                        className="relative flex h-40 w-40 flex-col items-center justify-center gap-2 rounded-full bg-[#0B1F3A] text-white shadow-xl ring-8 ring-white hover:bg-[#132F55] active:scale-95 transition disabled:opacity-60 disabled:cursor-not-allowed px-3 text-center"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-14 w-14 text-[#7DD3FC]"
+                        >
+                          <rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor" />
+                          <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+                          <line x1="12" y1="19" x2="12" y2="22" />
+                          <line x1="8" y1="22" x2="16" y2="22" />
+                        </svg>
+                        <span className="text-xl font-extrabold leading-tight">Speak OTP</span>
+                      </button>
+                    )}
+                  </div>
+                  {otpTranscript && (
+                    <p className="w-full rounded-xl bg-white border border-[#7DD3FC] px-3.5 py-2 text-center text-base font-semibold text-[#0B1F3A]">
+                      Heard: {otpTranscript}
+                    </p>
+                  )}
+                </div>
+
+                <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-4">
+                  <label className="flex flex-col gap-2">
+                    <span className="text-lg font-bold text-[#0B1F3A]">Enter 6-digit OTP</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={otpInput}
+                      onChange={(e) => setOtpInput(e.target.value)}
+                      disabled={saving}
+                      required
+                      className="h-16 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 text-center text-3xl font-extrabold tracking-[0.28em] sm:tracking-[0.4em] tabular-nums text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                    />
+                  </label>
+
+                  {otpError && (
+                    <p
+                      role="alert"
+                      className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+                    >
+                      {otpError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {saving ? 'Verifying & saving...' : 'Verify OTP & create visit'}
+                  </button>
+                </form>
+
                 {!isGeneralVisit && (
                   <button
                     type="button"
                     onClick={() => persistVisitorAndVisit({ verifyOtp: false })}
                     disabled={saving}
+                    className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {saving ? 'Saving & sending request...' : 'No, send request as unverified'}
+                    Save as unverified instead
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => {
-                    stopSpeaking()
-                    setSpeaking(false)
-                    setSavedVisitor(null)
-                    setStep('entry')
+                    stopOtpListening()
+                    setStep('confirm')
                   }}
                   disabled={saving}
+                  className="min-h-14 w-full rounded-2xl bg-white border-2 border-[#0B1F3A]/25 px-6 py-3.5 text-lg font-bold text-[#0B1F3A] hover:border-[#0B1F3A] hover:bg-[#F0F7FF] transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Back to edit
+                  Back
                 </button>
-              </div>
-            </section>
-          )}
+              </section>
+            )}
 
-          {step === 'otp' && (
-            <section className="border p-2 flex flex-col gap-2">
-              <h2>Verify Phone OTP</h2>
-              <p>
-                Phone: <strong>{phone.trim()}</strong>
-              </p>
-              <p>Simulated OTP: {SIMULATED_OTP}</p>
-              {isGeneralVisit && <p>OTP is compulsory for general visits.</p>}
-
-              <div className="flex gap-2">
-                {otpListening ? (
-                  <button type="button" onClick={stopOtpListening}>
-                    Stop listening
-                  </button>
-                ) : (
-                  <button type="button" onClick={handleStartOtpSpeech} disabled={saving}>
-                    Speak OTP
-                  </button>
-                )}
-              </div>
-
-              {otpTranscript && <p>Heard: {otpTranscript}</p>}
-
-              <form onSubmit={handleVerifyOtpSubmit} className="flex flex-col gap-2">
-                <label className="flex flex-col gap-1">
-                  <span>Enter 6-digit OTP</span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otpInput}
-                    onChange={(e) => setOtpInput(e.target.value)}
-                    disabled={saving}
-                    required
+            {step === 'saved' && latestCreatedVisit && (
+              <section className="rounded-[2rem] bg-white border-2 border-[#0284C7] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-4">
+                <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0B1F3A]">
+                  {latestCreatedVisit.visitType === 'general' ? 'General Visit Ready' : 'Visit Request Sent'}
+                </h2>
+                {photoPreviewUrl && (
+                  <img
+                    src={photoPreviewUrl}
+                    alt="Saved visitor preview"
+                    className="w-40 h-40 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
                   />
-                </label>
-
-                {otpError && <p role="alert">{otpError}</p>}
-
-                <button type="submit" disabled={saving}>
-                  {saving ? 'Verifying & saving...' : 'Verify OTP & create visit'}
-                </button>
-              </form>
-
-              {!isGeneralVisit && (
+                )}
+                <div className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] p-4 flex flex-col gap-1.5 text-lg text-[#0B1F3A]">
+                  <p>
+                    <strong>Name:</strong> {latestCreatedVisit.visitorName}
+                  </p>
+                  <p>
+                    <strong>Phone:</strong> {latestCreatedVisit.visitorPhone}
+                  </p>
+                  <p>
+                    <strong>Occupation:</strong> {latestCreatedVisit.purpose}
+                  </p>
+                </div>
+                {renderVisitControls(latestCreatedVisit)}
+                {pushNotice && (
+                  <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
+                    {pushNotice}
+                  </p>
+                )}
                 <button
                   type="button"
-                  onClick={() => persistVisitorAndVisit({ verifyOtp: false })}
-                  disabled={saving}
+                  onClick={handleResetEntry}
+                  className="min-h-16 w-full rounded-2xl bg-[#0B1F3A] px-6 py-4 text-xl font-bold text-white shadow-lg shadow-[#0B1F3A]/25 hover:bg-[#132F55] active:scale-[0.99] transition"
                 >
-                  Save as unverified instead
+                  New visitor entry
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  stopOtpListening()
-                  setStep('confirm')
-                }}
-                disabled={saving}
-              >
-                Back
-              </button>
-            </section>
-          )}
-
-          {step === 'saved' && latestCreatedVisit && (
-            <section className="border p-2 flex flex-col gap-2">
-              <h2>{latestCreatedVisit.visitType === 'general' ? 'General Visit Ready' : 'Visit Request Sent'}</h2>
-              {photoPreviewUrl && (
-                <img src={photoPreviewUrl} alt="Saved visitor preview" className="w-40" />
-              )}
-              <p>
-                <strong>Name:</strong> {latestCreatedVisit.visitorName}
-              </p>
-              <p>
-                <strong>Phone:</strong> {latestCreatedVisit.visitorPhone}
-              </p>
-              <p>
-                <strong>Occupation:</strong> {latestCreatedVisit.purpose}
-              </p>
-              {renderVisitControls(latestCreatedVisit)}
-              {pushNotice && <p>{pushNotice}</p>}
-              <button type="button" onClick={handleResetEntry}>
-                New visitor entry
-              </button>
-            </section>
-          )}
-
-          <section className="flex flex-col gap-2">
-            <h2>Live Gate Visits</h2>
-            {visitsNotice && <p>{visitsNotice}</p>}
-            {visitsError && <p role="alert">{visitsError}</p>}
-            {visitsLoading ? (
-              <p>Loading visits...</p>
-            ) : visits.length === 0 ? (
-              <p>No visits recorded yet.</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {visits.map((visit) => (
-                  <li key={visit.id} className="border p-2 flex flex-col gap-1">
-                    <p>
-                      <strong>{visit.visitorName}</strong> — {visit.purpose}
-                    </p>
-                    <p>
-                      Phone: {visit.visitorPhone} | {formatDateTime(visit.createdAt)}
-                    </p>
-                    {renderVisitControls(visit)}
-                  </li>
-                ))}
-              </ul>
+              </section>
             )}
-          </section>
 
-          <nav className="flex flex-col gap-2">
-            <Link to="/guard/visitor">Saved Visitor Profiles</Link>
-          </nav>
-        </>
-      ) : (
-        <p>You are off shift</p>
-      )}
-
-      <section className="flex flex-col gap-2">
-        <h2>Your shifts</h2>
-        {shiftsLoading ? (
-          <p>Loading your shifts...</p>
-        ) : shifts.length === 0 ? (
-          <p>No shifts assigned yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {shifts.map((shift) => (
-              <li key={shift.id} className="border p-2">
-                <p>
-                  <strong>{shift.gateName}</strong>
+            <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
+                Saved Visitors
+              </h2>
+              <form onSubmit={handleProfileSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="search"
+                  placeholder="Search name or phone (e.g. Maid Sunita)"
+                  value={profileSearch}
+                  onChange={(e) => setProfileSearch(e.target.value)}
+                  disabled={profileSearchBusy}
+                  className="min-h-14 flex-1 min-w-0 rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-semibold text-[#0B1F3A] placeholder:text-[#334E6F]/60 placeholder:font-medium focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60 disabled:cursor-not-allowed"
+                />
+                <button
+                  type="submit"
+                  disabled={profileSearchBusy}
+                  className="min-h-14 rounded-2xl bg-[#0B1F3A] px-6 py-3 text-lg font-bold text-white shadow-md hover:bg-[#132F55] active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {profileSearchBusy ? 'Searching...' : 'Search'}
+                </button>
+              </form>
+              <Link
+                to="/guard/visitor"
+                className="inline-flex min-h-12 items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-2.5 text-lg font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition"
+              >
+                Browse all saved profiles
+              </Link>
+              {profileSearchError && (
+                <p
+                  role="alert"
+                  className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+                >
+                  {profileSearchError}
                 </p>
-                <p>{formatShiftTime(shift)}</p>
-                <p>Active: {shift.isActive ? 'Yes' : 'No'}</p>
-              </li>
-            ))}
-          </ul>
+              )}
+            </section>
+
+            <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
+              <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
+                Live Gate Visits
+              </h2>
+              {visitsNotice && (
+                <p className="rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-4 py-3 text-base sm:text-lg font-semibold text-[#0B1F3A]">
+                  {visitsNotice}
+                </p>
+              )}
+              {visitsError && (
+                <p
+                  role="alert"
+                  className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3 text-base sm:text-lg font-bold text-[#0B1F3A]"
+                >
+                  {visitsError}
+                </p>
+              )}
+              {visitsLoading ? (
+                <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
+                  Loading visits...
+                </p>
+              ) : visits.length === 0 ? (
+                <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-lg font-medium text-[#334E6F]">
+                  No visits recorded yet.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3.5">
+                  {visits.map((visit) => (
+                    <li
+                      key={visit.id}
+                      className="rounded-2xl bg-white border-2 border-[#BAE6FD] p-4 sm:p-5 flex flex-col gap-2.5 shadow-sm"
+                    >
+                      <p className="text-xl font-extrabold text-[#0B1F3A] break-words">
+                        <strong>{visit.visitorName}</strong> — {visit.purpose}
+                      </p>
+                      <p className="text-base font-medium text-[#334E6F]">
+                        Phone: {visit.visitorPhone} | {formatDateTime(visit.createdAt)}
+                      </p>
+                      {renderVisitControls(visit)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <nav className="flex flex-col gap-2">
+              <Link
+                to="/guard/visitor"
+                className="flex min-h-14 w-full items-center justify-center rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] transition"
+              >
+                Saved Visitor Profiles
+              </Link>
+            </nav>
+          </>
         )}
-      </section>
 
-      {shiftsError && <p role="alert">{shiftsError}</p>}
+        <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-3.5">
+          <h2 className="text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
+            Your shifts
+          </h2>
+          {shiftsLoading ? (
+            <p className="text-lg font-medium text-[#334E6F]">Loading your shifts...</p>
+          ) : shifts.length === 0 ? (
+            <p className="text-lg font-medium text-[#334E6F]">No shifts assigned yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {shifts.map((shift) => (
+                <li
+                  key={shift.id}
+                  className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1"
+                >
+                  <p className="text-xl font-extrabold text-[#0B1F3A]">
+                    <strong>{shift.gateName}</strong>
+                  </p>
+                  <p className="text-base sm:text-lg font-medium text-[#334E6F]">
+                    {formatShiftTime(shift)}
+                  </p>
+                  <p className="text-base font-bold text-[#0B1F3A]">
+                    Active: {shift.isActive ? 'Yes' : 'No'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      <button type="button" onClick={handleRefresh} disabled={refreshing}>
-        {refreshing ? 'Refreshing...' : 'Refresh shift status'}
-      </button>
-      <SignOutButton />
+        {shiftsError && (
+          <p
+            role="alert"
+            className="rounded-2xl bg-white border-2 border-[#0B1F3A] border-l-8 px-4 py-3.5 text-base sm:text-lg font-bold text-[#0B1F3A] shadow-sm"
+          >
+            {shiftsError}
+          </p>
+        )}
+
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="min-h-14 w-full rounded-2xl bg-[#E0F2FE] border-2 border-[#7DD3FC] px-6 py-3.5 text-lg sm:text-xl font-bold text-[#0B1F3A] hover:bg-[#BAE6FD] active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#7DD3FC] transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {refreshing ? 'Refreshing...' : 'Refresh shift status'}
+          </button>
+          <div className="[&_div]:flex [&_div]:flex-col [&_div]:gap-2 [&_button]:min-h-14 [&_button]:w-full [&_button]:rounded-2xl [&_button]:bg-white [&_button]:border-2 [&_button]:border-[#0B1F3A]/25 [&_button]:px-6 [&_button]:py-3.5 [&_button]:text-lg [&_button]:font-bold [&_button]:text-[#0B1F3A] [&_button:hover]:border-[#0B1F3A] [&_button:hover]:bg-[#F0F7FF] [&_button:disabled]:opacity-50 [&_button:disabled]:cursor-not-allowed [&_p]:rounded-2xl [&_p]:bg-white [&_p]:border-2 [&_p]:border-[#0B1F3A] [&_p]:border-l-8 [&_p]:px-4 [&_p]:py-3 [&_p]:text-base [&_p]:font-bold [&_p]:text-[#0B1F3A]">
+            <SignOutButton />
+          </div>
+        </div>
+      </div>
     </main>
   )
 }
