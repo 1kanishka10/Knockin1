@@ -5,15 +5,23 @@ import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import {
   appointGuard,
+  getSocietyShiftConfig,
   listApprovedMembers,
+  listGuardShiftRequests,
   listGuardShifts,
   removeGuardShift,
+  setSocietyShiftCount,
 } from '../../services/index.js'
 
-const SHIFT_OPTIONS = [
+const THREE_SHIFT_OPTIONS = [
   { value: 'morning', label: 'Morning (06:00 - 14:00 IST)' },
   { value: 'evening', label: 'Evening (14:00 - 22:00 IST)' },
   { value: 'night', label: 'Night (22:00 - 06:00 IST)' },
+]
+
+const TWO_SHIFT_OPTIONS = [
+  { value: 'day', label: 'Day (06:00 - 18:00 IST)' },
+  { value: 'night', label: 'Night (18:00 - 06:00 IST)' },
 ]
 
 function formatShiftTime(shift) {
@@ -26,11 +34,26 @@ function formatShiftTime(shift) {
   return 'Not set'
 }
 
+function formatDateTime(value) {
+  if (!value) return ''
+  try {
+    return new Date(value).toLocaleString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: 'short',
+    })
+  } catch {
+    return value
+  }
+}
+
 export default function GuardShifts() {
   const { user } = useAuth()
   const societyId = user?.societyId
   const [members, setMembers] = useState([])
   const [shifts, setShifts] = useState([])
+  const [shiftRequests, setShiftRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [removingId, setRemovingId] = useState(null)
@@ -38,20 +61,31 @@ export default function GuardShifts() {
   const [feedback, setFeedback] = useState(null)
 
   const [selectedUserId, setSelectedUserId] = useState('')
+  const [shiftsPerDay, setShiftsPerDay] = useState(3)
+  const [savingShiftMode, setSavingShiftMode] = useState(false)
   const [shiftSlot, setShiftSlot] = useState('morning')
   const [gateName, setGateName] = useState('Main Gate')
+
+  const shiftOptions = shiftsPerDay === 2 ? TWO_SHIFT_OPTIONS : THREE_SHIFT_OPTIONS
+  const effectiveShiftSlot = shiftOptions.some((opt) => opt.value === shiftSlot)
+    ? shiftSlot
+    : shiftOptions[0].value
 
   const loadData = useCallback(async () => {
     if (!societyId) return
     setLoading(true)
     setError(null)
     try {
-      const [membersRes, shiftsRes] = await Promise.all([
+      const [membersRes, shiftsRes, requestsRes, configRes] = await Promise.all([
         listApprovedMembers({ societyId }),
         listGuardShifts({ societyId }),
+        listGuardShiftRequests({ societyId }).catch(() => ({ requests: [] })),
+        getSocietyShiftConfig({ societyId }).catch(() => ({ shiftsPerDay: 3 })),
       ])
       setMembers(membersRes.members)
       setShifts(shiftsRes.shifts)
+      setShiftRequests(requestsRes.requests || [])
+      setShiftsPerDay(configRes.shiftsPerDay === 2 ? 2 : 3)
       setSelectedUserId((current) => current || membersRes.members[0]?.userId || '')
     } catch (err) {
       setError(err?.message || 'Could not load members and shifts.')
@@ -66,11 +100,15 @@ export default function GuardShifts() {
     Promise.all([
       listApprovedMembers({ societyId }),
       listGuardShifts({ societyId }),
+      listGuardShiftRequests({ societyId }).catch(() => ({ requests: [] })),
+      getSocietyShiftConfig({ societyId }).catch(() => ({ shiftsPerDay: 3 })),
     ])
-      .then(([membersRes, shiftsRes]) => {
+      .then(([membersRes, shiftsRes, requestsRes, configRes]) => {
         if (!cancelled) {
           setMembers(membersRes.members)
           setShifts(shiftsRes.shifts)
+          setShiftRequests(requestsRes.requests || [])
+          setShiftsPerDay(configRes.shiftsPerDay === 2 ? 2 : 3)
           setSelectedUserId((current) => current || membersRes.members[0]?.userId || '')
           setError(null)
         }
@@ -91,6 +129,27 @@ export default function GuardShifts() {
     }
   }, [societyId])
 
+  async function handleShiftModeChange(nextCount) {
+    if (!societyId || nextCount === shiftsPerDay) return
+    setSavingShiftMode(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const updated = await setSocietyShiftCount({ societyId, shiftsPerDay: nextCount })
+      setShiftsPerDay(updated.shiftsPerDay)
+      setShiftSlot(updated.shiftsPerDay === 2 ? 'day' : 'morning')
+      setFeedback(
+        updated.shiftsPerDay === 2
+          ? 'Shift mode set to 2 shifts/day (Day 06:00-18:00, Night 18:00-06:00 IST). Existing guard assignments are unchanged.'
+          : 'Shift mode set to 3 shifts/day (Morning, Evening, Night IST). Existing guard assignments are unchanged.',
+      )
+    } catch (err) {
+      setError(err?.message || 'Could not update shifts per day.')
+    } finally {
+      setSavingShiftMode(false)
+    }
+  }
+
   async function handleAppoint(event) {
     event.preventDefault()
     if (!societyId) return
@@ -101,7 +160,7 @@ export default function GuardShifts() {
       await appointGuard({
         societyId,
         userId: selectedUserId,
-        shift: shiftSlot,
+        shift: effectiveShiftSlot,
         gateName,
       })
       setFeedback('Member appointed as guard and shift assigned.')
@@ -200,6 +259,44 @@ export default function GuardShifts() {
           <>
             <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
+                Daily shift schedule
+              </h2>
+              <p className="text-base font-medium text-[#334E6F]">
+                Choose 3 shifts/day (default) or 2 shifts/day (12-hour Day/Night). Existing guard
+                assignments stay unchanged.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleShiftModeChange(3)}
+                  disabled={savingShiftMode}
+                  aria-pressed={shiftsPerDay === 3}
+                  className={
+                    shiftsPerDay === 3
+                      ? 'min-h-14 rounded-2xl bg-[#0B1F3A] px-4 py-3 text-base font-bold text-white shadow-md transition disabled:opacity-60'
+                      : 'min-h-14 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
+                  }
+                >
+                  3 shifts/day (8h: Morning / Evening / Night)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleShiftModeChange(2)}
+                  disabled={savingShiftMode}
+                  aria-pressed={shiftsPerDay === 2}
+                  className={
+                    shiftsPerDay === 2
+                      ? 'min-h-14 rounded-2xl bg-[#0B1F3A] px-4 py-3 text-base font-bold text-white shadow-md transition disabled:opacity-60'
+                      : 'min-h-14 rounded-2xl bg-[#F0F7FF] border-2 border-[#7DD3FC] px-4 py-3 text-base font-bold text-[#0B1F3A] hover:bg-[#E0F2FE] transition disabled:opacity-60'
+                  }
+                >
+                  2 shifts/day (12h: Day 6am-6pm / Night 6pm-6am)
+                </button>
+              </div>
+            </section>
+
+            <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
                 Appoint member as guard
               </h2>
               {members.length === 0 ? (
@@ -228,13 +325,13 @@ export default function GuardShifts() {
                   <label className="flex flex-col gap-2">
                     <span className="text-lg font-bold text-[#0B1F3A]">Shift (Asia/Kolkata)</span>
                     <select
-                      value={shiftSlot}
+                      value={effectiveShiftSlot}
                       onChange={(e) => setShiftSlot(e.target.value)}
                       disabled={submitting}
                       required
                       className="min-h-14 w-full rounded-2xl border-2 border-[#7DD3FC] bg-[#F0F7FF] px-4 py-3 text-lg font-bold text-[#0B1F3A] focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#BAE6FD] disabled:opacity-60"
                     >
-                      {SHIFT_OPTIONS.map((opt) => (
+                      {shiftOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.label}
                         </option>
@@ -292,6 +389,12 @@ export default function GuardShifts() {
                       <p className="text-base font-bold text-[#0B1F3A]">
                         Active: {shift.isActive ? 'Yes' : 'No'}
                       </p>
+                      {(shift.changeNote || shift.assignedByName) && (
+                        <p className="text-sm sm:text-base font-semibold text-[#0284C7]">
+                          {shift.changeNote || `Updated by ${shift.assignedByName}`}
+                          {shift.updatedAt ? ` (${formatDateTime(shift.updatedAt)})` : ''}
+                        </p>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleRemove(shift.id)}
@@ -300,6 +403,51 @@ export default function GuardShifts() {
                       >
                         {removingId === shift.id ? 'Removing...' : 'Remove'}
                       </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="rounded-[1.75rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-lg shadow-[#0B1F3A]/8 flex flex-col gap-4">
+              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1F3A]">
+                Guard shift requests &amp; changes
+              </h2>
+              {shiftRequests.length === 0 ? (
+                <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-4 text-base sm:text-lg font-medium text-[#334E6F]">
+                  No guard cover or swap requests yet.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {shiftRequests.map((req) => (
+                    <li
+                      key={req.id}
+                      className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 flex flex-col gap-1.5 text-base"
+                    >
+                      <p className="font-extrabold text-[#0B1F3A] flex flex-wrap items-center gap-2">
+                        <span className="uppercase">{req.requestType}</span>
+                        <span>
+                          {req.requesterGuardName} → {req.targetGuardName}
+                        </span>
+                        <span className="inline-flex rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase text-[#0B1F3A]">
+                          {req.status}
+                        </span>
+                      </p>
+                      <p className="text-[#334E6F] font-medium">
+                        {req.requesterGateName} ({req.requesterStartTime} - {req.requesterEndTime}{' '}
+                        IST)
+                        {req.requestType === 'swap' && req.targetStartTime
+                          ? ` ⇄ ${req.targetGateName} (${req.targetStartTime} - ${req.targetEndTime} IST)`
+                          : ''}
+                      </p>
+                      {req.note && <p className="text-[#334E6F]">Note: {req.note}</p>}
+                      {req.responseNote && (
+                        <p className="text-[#0B1F3A]">Reply: {req.responseNote}</p>
+                      )}
+                      <p className="text-sm text-[#334E6F]">
+                        Requested: {formatDateTime(req.createdAt)}
+                        {req.respondedAt ? ` | Responded: ${formatDateTime(req.respondedAt)}` : ''}
+                      </p>
                     </li>
                   ))}
                 </ul>

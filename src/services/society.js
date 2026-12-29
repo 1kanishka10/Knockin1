@@ -162,9 +162,10 @@ export async function createSociety({
 }
 
 /**
- * Request to join an existing society as a resident via the join_society RPC.
- * Requires society name (case-insensitive) AND code, applicant name, personal photo
- * path (members/<uid>/...), block, flat, and optional residentsCount.
+ * Request to join an existing society as a resident or guard via the join_society RPC.
+ * Requires society name (case-insensitive) AND code, applicant name, and personal photo
+ * path (members/<uid>/...). Residents provide block, flat, and optional residentsCount;
+ * guards are never asked for block or flat. Secretary approves all requests.
  * Rejected users can call this again to reset their row to pending.
  *
  * @param {Object} input
@@ -172,18 +173,19 @@ export async function createSociety({
  * @param {string} input.societyCode - Society invite/join code.
  * @param {string} input.name - Applicant display name.
  * @param {string} input.photoPath - Uploaded photo path (members/<userId>/...).
- * @param {string} input.block - Building/wing code.
- * @param {string} input.flat - Flat/house number.
+ * @param {'resident' | 'guard'} [input.role='resident'] - Requested role.
+ * @param {string | null} [input.block=null] - Building/wing code (residents only).
+ * @param {string | null} [input.flat=null] - Flat/house number (residents only).
  * @param {number | null} [input.residentsCount=null] - Optional count of residents in the flat.
  * @returns {Promise<{
  *   requestId: string,
  *   societyId: string,
  *   societyName: string,
- *   role: 'resident',
+ *   role: 'resident' | 'guard',
  *   applicantName: string,
  *   photoPath: string,
- *   block: string,
- *   flat: string,
+ *   block: string | null,
+ *   flat: string | null,
  *   residentsCount: number | null,
  *   status: 'pending',
  *   requestedAt: string
@@ -194,8 +196,9 @@ export async function joinSociety({
   societyCode,
   name,
   photoPath,
-  block,
-  flat,
+  role = 'resident',
+  block = null,
+  flat = null,
   residentsCount = null,
 }) {
   const client = requireSupabase()
@@ -204,20 +207,34 @@ export async function joinSociety({
   const cleanCode = String(societyCode || '').trim().toUpperCase()
   const cleanName = String(name || '').trim()
   const cleanPhoto = String(photoPath || '').trim()
-  const cleanBlock = String(block || '').trim()
-  const cleanFlat = String(flat || '').trim()
+  const cleanRole = String(role || 'resident').trim().toLowerCase()
 
+  if (cleanRole !== 'resident' && cleanRole !== 'guard') {
+    throw new Error('Choose Resident or Guard.')
+  }
   if (!cleanSocietyName) throw new Error('Enter the society name.')
   if (!cleanCode) throw new Error('Enter the society join code.')
   if (!cleanName) throw new Error('Enter your name.')
   if (!cleanPhoto) throw new Error('Capture a live photo first.')
-  if (!cleanBlock || !cleanFlat) throw new Error('Enter both block and flat number.')
 
+  let cleanBlock = null
+  let cleanFlat = null
   let parsedCount = null
-  if (residentsCount !== null && residentsCount !== undefined && String(residentsCount).trim() !== '') {
-    parsedCount = Number(residentsCount)
-    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
-      throw new Error('Number of residents must be at least 1.')
+
+  if (cleanRole === 'resident') {
+    cleanBlock = String(block || '').trim()
+    cleanFlat = String(flat || '').trim()
+    if (!cleanBlock || !cleanFlat) throw new Error('Enter both block and flat number.')
+
+    if (
+      residentsCount !== null &&
+      residentsCount !== undefined &&
+      String(residentsCount).trim() !== ''
+    ) {
+      parsedCount = Number(residentsCount)
+      if (!Number.isInteger(parsedCount) || parsedCount < 1) {
+        throw new Error('Number of residents must be at least 1.')
+      }
     }
   }
 
@@ -229,6 +246,7 @@ export async function joinSociety({
     p_block: cleanBlock,
     p_flat: cleanFlat,
     p_residents_count: parsedCount,
+    p_role: cleanRole,
   })
 
   if (error) {
@@ -499,8 +517,9 @@ export async function appointGuard({ societyId, userId, shift, gateName = 'Main 
 
   if (!societyId) throw new Error('Society ID is required.')
   if (!userId) throw new Error('Select an approved member.')
-  if (shift !== 'morning' && shift !== 'evening' && shift !== 'night') {
-    throw new Error('Choose morning, evening, or night shift.')
+  const validShifts = ['morning', 'evening', 'day', 'night']
+  if (!validShifts.includes(shift)) {
+    throw new Error('Choose a valid shift slot (day/night for 2 shifts, or morning/evening/night for 3 shifts).')
   }
 
   const { data, error } = await client.rpc('appoint_guard', {
@@ -696,7 +715,7 @@ export async function listGuardShifts({ societyId }) {
   const { data: rows, error } = await client
     .from('guard_shifts')
     .select(
-      'id, society_id, guard_user_id, gate_name, shift_start, shift_end, shift_start_time, shift_end_time, is_active, created_at',
+      'id, society_id, guard_user_id, gate_name, shift_start, shift_end, shift_start_time, shift_end_time, is_active, assigned_by, change_note, updated_at, created_at',
     )
     .eq('society_id', societyId)
     .order('created_at', { ascending: false })
@@ -709,11 +728,13 @@ export async function listGuardShifts({ societyId }) {
     return { shifts: [] }
   }
 
-  const guardIds = [...new Set(rows.map((r) => r.guard_user_id))]
+  const profileIds = [
+    ...new Set(rows.flatMap((r) => [r.guard_user_id, r.assigned_by]).filter(Boolean)),
+  ]
   const { data: profiles, error: profilesError } = await client
     .from('profiles')
     .select('id, name, phone')
-    .in('id', guardIds)
+    .in('id', profileIds)
 
   if (profilesError) {
     throw new Error(profilesError.message || 'Could not load guard profiles.')
@@ -724,6 +745,7 @@ export async function listGuardShifts({ societyId }) {
   return {
     shifts: rows.map((row) => {
       const profile = profileMap.get(row.guard_user_id)
+      const assignedByProfile = row.assigned_by ? profileMap.get(row.assigned_by) : null
       return {
         id: row.id,
         societyId: row.society_id,
@@ -736,6 +758,10 @@ export async function listGuardShifts({ societyId }) {
         shiftStart: row.shift_start,
         shiftEnd: row.shift_end,
         isActive: row.is_active,
+        assignedBy: row.assigned_by ?? null,
+        assignedByName: assignedByProfile?.name || null,
+        changeNote: row.change_note ?? null,
+        updatedAt: row.updated_at ?? row.created_at,
         assignedAt: row.created_at,
       }
     }),
@@ -797,7 +823,7 @@ export async function getMyGuardShifts() {
   const { data: rows, error } = await client
     .from('guard_shifts')
     .select(
-      'id, society_id, gate_name, shift_start, shift_end, shift_start_time, shift_end_time, is_active, created_at',
+      'id, society_id, gate_name, shift_start, shift_end, shift_start_time, shift_end_time, is_active, change_note, updated_at, created_at',
     )
     .eq('guard_user_id', authData.user.id)
     .order('created_at', { ascending: false })
@@ -816,6 +842,8 @@ export async function getMyGuardShifts() {
       shiftStart: row.shift_start,
       shiftEnd: row.shift_end,
       isActive: row.is_active,
+      changeNote: row.change_note ?? null,
+      updatedAt: row.updated_at ?? row.created_at,
       assignedAt: row.created_at,
     })),
   }
@@ -859,5 +887,196 @@ export async function getOnShiftGuards({ societyId }) {
       shiftStartTime: formatTimeShort(row.shift_start_time),
       shiftEndTime: formatTimeShort(row.shift_end_time),
     })),
+  }
+}
+
+/**
+ * Set or change the signed-in approved guard's own daily repeating shift (IST).
+ * Uses set_my_guard_shift RPC (requires supabase/009_guard_self_service.sql).
+ */
+export async function setMyGuardShift({
+  societyId = null,
+  shift = null,
+  gateName = 'Main Gate',
+  shiftStartTime = null,
+  shiftEndTime = null,
+}) {
+  const client = requireSupabase()
+
+  const cleanShift = shift ? String(shift).trim().toLowerCase() : null
+  let startTime = null
+  let endTime = null
+  if (!cleanShift || cleanShift === 'custom') {
+    startTime = normalizeTimeValue(shiftStartTime)
+    endTime = normalizeTimeValue(shiftEndTime)
+    if (startTime === endTime) {
+      throw new Error('Shift start time and end time must be different.')
+    }
+  }
+
+  const { data, error } = await client.rpc('set_my_guard_shift', {
+    p_society_id: societyId || null,
+    p_shift: cleanShift,
+    p_gate_name: String(gateName || '').trim() || 'Main Gate',
+    p_shift_start_time: startTime,
+    p_shift_end_time: endTime,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not update your shift.')
+  }
+
+  return data
+}
+
+/**
+ * List approved guards and their active daily shifts for cover/swap requests.
+ * Works for approved guards (even off shift) and secretaries.
+ */
+export async function listSocietyGuards({ societyId }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+
+  const { data, error } = await client.rpc('list_society_guards', {
+    p_society_id: societyId,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not load society guards.')
+  }
+
+  return {
+    guards: Array.isArray(data) ? data : [],
+  }
+}
+
+/**
+ * List shift cover/swap requests visible to the signed-in guard or secretary.
+ */
+export async function listGuardShiftRequests({ societyId }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+
+  const { data, error } = await client.rpc('list_guard_shift_requests', {
+    p_society_id: societyId,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not load shift requests.')
+  }
+
+  return {
+    requests: Array.isArray(data) ? data : [],
+  }
+}
+
+/**
+ * Ask another approved guard to cover or swap a shift (remains pending until accepted).
+ */
+export async function requestShiftCoverOrSwap({
+  societyId,
+  targetGuardId,
+  requestType,
+  requesterShiftId,
+  targetShiftId = null,
+  note = null,
+}) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+  if (!targetGuardId) throw new Error('Select another guard.')
+  if (!requesterShiftId) throw new Error('Select one of your active shifts.')
+  if (requestType !== 'cover' && requestType !== 'swap') {
+    throw new Error('Request type must be cover or swap.')
+  }
+  if (requestType === 'swap' && !targetShiftId) {
+    throw new Error("Select the other guard's shift to swap with.")
+  }
+
+  const { data, error } = await client.rpc('request_shift_cover_or_swap', {
+    p_society_id: societyId,
+    p_target_guard_id: targetGuardId,
+    p_request_type: requestType,
+    p_requester_shift_id: requesterShiftId,
+    p_target_shift_id: requestType === 'swap' ? targetShiftId : null,
+    p_note: note ? String(note).trim() : null,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not send shift request.')
+  }
+
+  return data
+}
+
+/**
+ * Accept, decline (target guard only), or cancel (requester only) a pending shift request.
+ * Shift changes apply in the database only after the target guard accepts.
+ */
+export async function respondShiftRequest({ requestId, decision, note = null }) {
+  const client = requireSupabase()
+  if (!requestId) throw new Error('Shift request ID is required.')
+  if (decision !== 'accept' && decision !== 'decline' && decision !== 'cancel') {
+    throw new Error('Decision must be accept, decline, or cancel.')
+  }
+
+  const { data, error } = await client.rpc('respond_shift_request', {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_note: note ? String(note).trim() : null,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not respond to shift request.')
+  }
+
+  return data
+}
+
+/**
+ * Fetch the society's shift schedule mode (2 or 3 shifts per day; default 3).
+ * Does not expose the society join code.
+ */
+export async function getSocietyShiftConfig({ societyId }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+
+  const { data, error } = await client.rpc('get_society_shift_config', {
+    p_society_id: societyId,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not load society shift settings.')
+  }
+
+  return {
+    societyId: data?.societyId || societyId,
+    shiftsPerDay: data?.shiftsPerDay === 2 ? 2 : 3,
+  }
+}
+
+/**
+ * Update the society's shifts per day (2: Day/Night 12h, or 3: Morning/Evening/Night 8h).
+ * Secretary only; existing guard shifts are preserved unchanged.
+ */
+export async function setSocietyShiftCount({ societyId, shiftsPerDay }) {
+  const client = requireSupabase()
+  if (!societyId) throw new Error('Society ID is required.')
+  const count = Number(shiftsPerDay)
+  if (count !== 2 && count !== 3) {
+    throw new Error('Shifts per day must be 2 or 3.')
+  }
+
+  const { data, error } = await client.rpc('set_society_shift_count', {
+    p_society_id: societyId,
+    p_shifts_per_day: count,
+  })
+
+  if (error) {
+    throw new Error(error.message || 'Could not update shifts per day.')
+  }
+
+  return {
+    societyId: data?.societyId || societyId,
+    shiftsPerDay: data?.shiftsPerDay === 2 ? 2 : 3,
   }
 }
