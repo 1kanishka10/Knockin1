@@ -157,7 +157,7 @@ export default function ResidentHome() {
               />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#BAE6FD] leading-tight">
-              {t('rh.title')}
+              {user?.name?.trim() || t('rh.title')}
             </h1>
           </div>
 
@@ -191,7 +191,13 @@ export default function ResidentHome() {
             <>
               <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-[#334E6F]">{t('rh.permission')}</span>
-                <strong className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold capitalize text-[#0B1F3A]">
+                <strong
+                  className={
+                    pushPermission === 'granted'
+                      ? 'inline-flex items-center rounded-full bg-green-100 border border-green-300 px-3.5 py-0.5 text-base font-extrabold capitalize text-green-800'
+                      : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold capitalize text-[#0B1F3A]'
+                  }
+                >
                   {t(`perm.${pushPermission}`)}
                 </strong>
               </p>
@@ -273,8 +279,17 @@ export default function ResidentHome() {
                       >
                         {formatHouseStatus(myHouse?.status, t)}
                       </strong>{' '}
-                      <span className="text-[#334E6F]">
-                        | {t('rh.gate')} {t(`status.${visit.gateStatus}`)}
+                      <span className="text-[#334E6F] inline-flex flex-wrap items-center gap-1.5">
+                        <span>| {t('rh.gate')}</span>
+                        <span
+                          className={
+                            visit.gateStatus === 'waiting'
+                              ? 'inline-flex items-center rounded-full bg-red-600 border border-red-700 px-3 py-0.5 text-sm font-extrabold uppercase tracking-wide text-white shadow-sm select-none'
+                              : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-2.5 py-0.5 text-sm font-extrabold uppercase tracking-wide text-[#0B1F3A]'
+                          }
+                        >
+                          {t(`status.${visit.gateStatus}`)}
+                        </span>
                       </span>
                     </p>
                     <Link

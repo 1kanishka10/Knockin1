@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import DefaultAvatar from '../../components/DefaultAvatar.jsx'
 import SignOutButton from '../../components/SignOutButton.jsx'
 import { useAuth } from '../../context/authHelpers.js'
 import { useLanguage } from '../../context/languageHelpers.js'
@@ -202,16 +203,21 @@ export default function VisitRequest() {
 
         {!loading && visit && (
           <section className="rounded-[2rem] bg-white border border-[#BAE6FD] p-5 sm:p-6 shadow-xl shadow-[#0B1F3A]/10 flex flex-col gap-5">
-            {visit.visitorPhotoPath && photoUrl ? (
+            {visit.visitorPhotoPath && photoUrl && !photoError ? (
               <img
                 src={photoUrl}
                 alt={visit.visitorName}
+                onError={() => {
+                  setPhotoUrl(null)
+                  setPhotoError('vr.errPhoto')
+                }}
                 className="w-48 h-48 sm:w-56 sm:h-56 object-cover rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
               />
             ) : (
-              <p className="rounded-2xl bg-[#F0F7FF] border border-[#BAE6FD] px-4 py-6 text-center text-base sm:text-lg font-medium text-[#334E6F]">
-                {photoError ? t(photoError) : t('vr.noPhoto')}
-              </p>
+              <DefaultAvatar
+                alt={visit.visitorName}
+                className="w-48 h-48 sm:w-56 sm:h-56 rounded-3xl border-4 border-[#BAE6FD] shadow-md mx-auto"
+              />
             )}
 
             <div className="rounded-2xl bg-[#F0F7FF] border-2 border-[#BAE6FD] p-4 sm:p-5 flex flex-col gap-2 text-lg text-[#0B1F3A]">
@@ -238,9 +244,15 @@ export default function VisitRequest() {
                   {myHouse ? formatHouseStatus(myHouse.status, t) : t('vr.notLinked')}
                 </span>
               </p>
-              <p>
-                <strong>{t('vr.gateStatus')}</strong>{' '}
-                <span className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]">
+              <p className="flex flex-wrap items-center gap-2">
+                <strong>{t('vr.gateStatus')}</strong>
+                <span
+                  className={
+                    visit.gateStatus === 'waiting'
+                      ? 'inline-flex items-center rounded-full bg-red-600 border border-red-700 px-3.5 py-1 text-base font-extrabold uppercase tracking-wide text-white shadow-sm select-none'
+                      : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]'
+                  }
+                >
                   {t(`status.${visit.gateStatus}`)}
                 </span>
               </p>

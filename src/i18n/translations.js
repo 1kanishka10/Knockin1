@@ -427,7 +427,7 @@ export const TRANSLATIONS = {
 
     // ResidentHome
     'rh.title': 'Resident Home',
-    'rh.alertsTitle': 'Gate Alerts (Push Notifications)',
+    'rh.alertsTitle': 'Gate Alerts',
     'rh.pushUnsupported': 'Web Push notifications are not supported in this browser.',
     'rh.permission': 'Permission:',
     'rh.enabling': 'Enabling...',
@@ -901,7 +901,7 @@ export const TRANSLATIONS = {
 
     // ResidentHome
     'rh.title': 'निवासी होम',
-    'rh.alertsTitle': 'गेट अलर्ट (नोटिफ़िकेशन)',
+    'rh.alertsTitle': 'गेट अलर्ट',
     'rh.pushUnsupported': 'इस ब्राउज़र में वेब पुश नोटिफ़िकेशन नहीं चलते।',
     'rh.permission': 'अनुमति:',
     'rh.enabling': 'चालू हो रहा है...',

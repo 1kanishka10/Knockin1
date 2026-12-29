@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLanguage } from '../context/languageHelpers.js'
 import { getSignedPhotoUrl } from '../services/index.js'
+import DefaultAvatar from './DefaultAvatar.jsx'
 
 export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 'w-16 h-16 object-cover border' }) {
   const { t } = useLanguage()
@@ -28,29 +29,28 @@ export default function VisitorPhoto({ path, alt = 'Visitor photo', className = 
   }, [path])
 
   if (!path) {
-    return (
-      <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
-        {t('common.noPhoto')}
-      </div>
-    )
+    return <DefaultAvatar alt={alt} className={className} />
   }
 
   const isCurrent = state.path === path
   if (!isCurrent) {
     return (
-      <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
+      <div className={`${className} flex items-center justify-center text-xs bg-[#E0F2FE] text-[#1E4E8C]`} aria-label={alt}>
         {t('common.loading')}
       </div>
     )
   }
 
   if (state.failed || !state.url) {
-    return (
-      <div className={`${className} flex items-center justify-center text-xs`} aria-label={alt}>
-        {t('common.noPhoto')}
-      </div>
-    )
+    return <DefaultAvatar alt={alt} className={className} />
   }
 
-  return <img src={state.url} alt={alt} className={className} />
+  return (
+    <img
+      src={state.url}
+      alt={alt}
+      className={className}
+      onError={() => setState({ path, url: null, failed: true })}
+    />
+  )
 }

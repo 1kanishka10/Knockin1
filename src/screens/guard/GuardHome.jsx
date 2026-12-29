@@ -1190,7 +1190,13 @@ export default function GuardHome() {
       <div className="flex flex-col gap-3 pt-2 border-t border-[#BAE6FD]">
         <p className="text-base sm:text-lg text-[#0B1F3A] flex flex-wrap items-center gap-x-2 gap-y-1">
           <strong className="font-bold">{t('gh.gateStatus')}</strong>{' '}
-          <span className="inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]">
+          <span
+            className={
+              visit.gateStatus === 'waiting'
+                ? 'inline-flex items-center rounded-full bg-red-600 border border-red-700 px-3.5 py-1 text-sm sm:text-base font-extrabold uppercase tracking-wide text-white shadow-sm select-none'
+                : 'inline-flex items-center rounded-full bg-[#E0F2FE] border border-[#7DD3FC] px-3 py-0.5 text-sm sm:text-base font-extrabold uppercase tracking-wide text-[#0B1F3A]'
+            }
+          >
             {t(`status.${visit.gateStatus}`)}
           </span>
           {visit.inAt ? (
