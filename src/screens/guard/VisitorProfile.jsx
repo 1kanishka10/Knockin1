@@ -386,7 +386,7 @@ export default function VisitorProfile() {
           <button
             type="button"
             onClick={() => navigate('/guard', { state: { view: 'home' } })}
-            className="shrink-0 w-full rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold"
+            className="shrink-0 w-full rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2.5 px-4 text-sm font-bold hover:brightness-95 active:scale-[0.99] transition"
           >
             Back to Home
           </button>
@@ -648,9 +648,9 @@ export default function VisitorProfile() {
               <button
                 type="button"
                 onClick={() => navigate('/guard', { state: { view: 'home' } })}
-                className="flex-1 rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2 text-xs font-bold"
+                className="flex-1 rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2 text-xs font-bold hover:brightness-95 active:scale-[0.99] transition"
               >
-                Home
+                Back to Home
               </button>
             </div>
           </div>

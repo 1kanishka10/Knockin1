@@ -1335,7 +1335,7 @@ export default function GuardHome() {
           <button
             type="button"
             onClick={() => handleSelectNav('home')}
-            className="shrink-0 w-full rounded-[12px] border-2 border-[#93C5FD] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold"
+            className="shrink-0 w-full rounded-[12px] border-2 border-[#16a34a] bg-[#16a34a] text-white py-2.5 px-4 text-sm font-bold hover:brightness-95 active:scale-[0.99] transition"
           >
             Back to Home
           </button>
