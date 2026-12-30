@@ -84,6 +84,7 @@ export default function GuardLiveVisitsStep({
 }) {
   const { lang, t } = useLanguage()
   const [filter, setFilter] = useState('all')
+  const [selectedSnapshot, setSelectedSnapshot] = useState(null)
 
   const filteredVisits = (visits || []).filter((visit) => {
     if (filter === 'waiting') return visit.gateStatus === 'waiting'
@@ -164,7 +165,7 @@ export default function GuardLiveVisitsStep({
           onClick={onRefresh}
           aria-label={t('common.refresh')}
           title={t('common.refresh')}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#0C6BA3] bg-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring"
         >
           <RefreshIcon className="w-4 h-4" />
         </button>
@@ -227,21 +228,18 @@ export default function GuardLiveVisitsStep({
             const isApproved = isGeneral
               ? true
               : houses.some((h) => h.status === 'approved')
-            const allDeclined =
-              !isGeneral &&
-              !isApproved &&
-              houses.length > 0 &&
-              houses.every((h) => h.status === 'rejected' || h.status === 'unexpected')
             const shieldVariant =
               isApproved && visit.visitorOtpVerified
                 ? 'green'
                 : isApproved
                   ? 'gold'
-                  : allDeclined
-                    ? 'declined'
-                    : 'pending'
+                  : 'red'
             const shieldTitle =
-              shieldVariant === 'green' ? t('badge.complete') : t('badge.residentVerified')
+              shieldVariant === 'green'
+                ? t('badge.complete')
+                : shieldVariant === 'gold'
+                  ? t('badge.residentVerified')
+                  : t('badge.noApproval')
             const residents = residentsByVisit[visit.id]
 
             const handleCardClick = () => {
@@ -255,7 +253,8 @@ export default function GuardLiveVisitsStep({
             return (
               <article
                 key={visit.id}
-                className="rounded-2xl border border-[#CFE0F0] bg-white p-3 shadow-xs flex flex-col gap-2.5"
+                onClick={handleCardClick}
+                className="rounded-2xl border border-[#CFE0F0] bg-white p-3 shadow-xs flex flex-col gap-2.5 cursor-pointer"
               >
                 <div className="flex items-start gap-2.5">
                   <VisitorPhoto
@@ -282,8 +281,8 @@ export default function GuardLiveVisitsStep({
                         </span>
                       )}
                       {visit.gateStatus === 'out' && (
-                        <span className="ml-1.5 font-medium text-[#475E7B]">
-                          · {t('status.out')}
+                        <span className="ml-1.5 inline-flex items-center rounded-full bg-[#FEF2F2] border border-[#FECACA] px-1.5 py-0 text-[10px] font-semibold text-[#991B1B]">
+                          {t('status.out')}
                         </span>
                       )}
                     </p>
@@ -322,7 +321,10 @@ export default function GuardLiveVisitsStep({
                       {!isGeneral && !residents && (
                         <button
                           type="button"
-                          onClick={() => onLoadResidents(visit.id)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onLoadResidents(visit.id)
+                          }}
                           className="inline-flex items-center gap-1 rounded-lg border border-[#CFE0F0] bg-[#EBF3FA] px-2.5 py-1 font-semibold text-[#0B1F3A] hover:bg-[#DCEBFA]"
                         >
                           <PhoneGlyph className="w-3 h-3" />

@@ -66,7 +66,7 @@ export default function GuardHome() {
 
   const [view, setView] = useState(() => {
     const initial = location.state?.view
-    if (!initial || initial === 'shifts') return 'home'
+    if (!initial || initial === 'shifts' || initial === 'swap') return 'home'
     return initial
   })
 
@@ -173,7 +173,7 @@ export default function GuardHome() {
 
   useEffect(() => {
     const nextView = location.state?.view
-    if (!nextView || nextView === 'shifts') return undefined
+    if (!nextView || nextView === 'shifts' || nextView === 'swap') return undefined
     const timer = setTimeout(() => setView(nextView), 0)
     return () => clearTimeout(timer)
   }, [location.state])
@@ -677,8 +677,11 @@ export default function GuardHome() {
     recognition.onstart = () => {
       if (mountedRef.current) setSavedListening(true)
     }
-         recognition.onresult = async (event) => {
-      const raw = (event.results?.[0]?.[0]?.transcript || '').trim()
+    recognition.onresult = async (event) => {
+      const raw = (event.results?.[0]?.[0]?.transcript || '')
+        .trim()
+        .replace(/[.,!?।]+$/g, '')
+        .trim()
       if (!mountedRef.current) return
       const digits = sanitizePhoneDigits(extractDigitsFromSpeech(raw))
       const looksLikePhone = digits.length >= 6 && !/\p{L}{3,}/u.test(raw)
@@ -1080,14 +1083,7 @@ export default function GuardHome() {
 
   const isGeneral = visitType === 'general'
 
-  const activeNav =
-    view === 'saved'
-      ? 'saved'
-      : view === 'live'
-        ? 'live'
-        : view === 'swap'
-          ? 'swap'
-          : 'home'
+  const activeNav = view === 'saved' ? 'saved' : view === 'live' ? 'live' : 'home'
 
   return (
     <GuardShell
@@ -1270,7 +1266,7 @@ export default function GuardHome() {
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                         visitor.activeVisit
                           ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                          : 'bg-[#EBF3FA] border-[#CFE0F0] text-[#475E7B]'
+                          : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
                       }`}
                     >
                       {visitor.activeVisit ? t('status.inside') : t('status.outside')}
@@ -1443,38 +1439,6 @@ export default function GuardHome() {
             navigate(`/guard/visitor/${visit.visitorId}`, { state: { from: 'live' } })
           }
         />
-      )}
-
-      {/* VIEW: COVER / SWAP (shifts are assigned by the secretary only) */}
-      {view === 'swap' && (
-        <main className="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden bg-[#F3F7FB]">
-          <div className="flex-1 min-h-0 overflow-y-auto app-scroll flex flex-col gap-3 pr-0.5">
-            {shiftsError && (
-              <p
-                role="alert"
-                className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
-              >
-                {trErr(shiftsError.raw, shiftsError.fallback)}
-              </p>
-            )}
-            <GuardShiftControls
-              societyId={userSocietyId}
-              userId={user?.id}
-              shifts={shifts}
-              shiftsLoading={shiftsLoading}
-              onShiftChanged={handleRefreshAll}
-              section="swap"
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleSelectNav('home')}
-            className="shrink-0 min-h-11 w-full rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] py-2.5 px-4 text-sm font-semibold hover:bg-[#EBF3FA] transition focus-ring"
-          >
-            {t('gh.backToHome')}
-          </button>
-        </main>
       )}
     </GuardShell>
   )

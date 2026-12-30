@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { CalendarIcon, KeyIcon, RefreshIcon, UsersIcon } from '../../components/AppIcons.jsx'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { CalendarIcon, ClockIcon, KeyIcon, RefreshIcon, UsersIcon } from '../../components/AppIcons.jsx'
 import AppShell from '../../components/AppShell.jsx'
 import ShareSocietyCode from '../../components/ShareSocietyCode.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -43,10 +43,24 @@ function formatShiftTime(shift) {
 
 export default function GuardShifts() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { user } = useAuth()
   const { t, trErr } = useLanguage()
   const societyId = user?.societyId
-  const [activeView, setActiveView] = useState('shifts')
+  const [activeView, setActiveView] = useState(() => {
+    const requested = location.state?.view
+    if (requested === 'assigned' || requested === 'code') return requested
+    return 'appoint'
+  })
+
+  useEffect(() => {
+    const requested = location.state?.view
+    if (requested === 'assigned' || requested === 'appoint' || requested === 'code') {
+      const timer = setTimeout(() => setActiveView(requested), 0)
+      return () => clearTimeout(timer)
+    }
+    return undefined
+  }, [location.state])
   const [members, setMembers] = useState([])
   const [shifts, setShifts] = useState([])
   const [shiftRequests, setShiftRequests] = useState([])
@@ -191,11 +205,10 @@ export default function GuardShifts() {
     }
   }
 
-  const selectedMember = members.find((m) => m.userId === selectedUserId) || null
-
   const navItems = [
     { id: 'requests', label: t('nav.sec.joinRequests'), icon: UsersIcon },
-    { id: 'shifts', label: t('nav.sec.guardShifts'), icon: CalendarIcon },
+    { id: 'appoint', label: t('nav.sec.appointGuard'), icon: CalendarIcon },
+    { id: 'assigned', label: t('nav.sec.guardShifts'), icon: ClockIcon },
     { id: 'code', label: t('nav.sec.societyCode'), icon: KeyIcon },
   ]
 
@@ -232,13 +245,13 @@ export default function GuardShifts() {
               allowRegenerate
             />
           </>
-        ) : (
+        ) : activeView === 'assigned' ? (
           <>
-            {/* Compact Header Row */}
+            {/* Guard Shifts Header Row */}
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">
-                  {t('secShift.title')}
+                  {t('nav.sec.guardShifts')}
                 </h2>
                 <p className="text-xs text-[#475E7B]">{t('secShift.subtitle')}</p>
               </div>
@@ -248,7 +261,7 @@ export default function GuardShifts() {
                 disabled={loading}
                 aria-label={t('common.refresh')}
                 title={t('common.refresh')}
-                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring disabled:opacity-50"
+                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-50"
               >
                 <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -277,146 +290,6 @@ export default function GuardShifts() {
               </p>
             ) : (
               <>
-                {/* Compact Shift Pattern Toggle */}
-                <section className="rounded-2xl bg-white border border-[#CFE0F0] p-3.5 shadow-xs flex flex-col gap-2">
-                  <span className="text-xs font-semibold text-[#475E7B]">
-                    {t('secShift.scheduleTitle')}
-                  </span>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EBF3FA] p-1 border border-[#CFE0F0]">
-                    {[
-                      { count: 3, label: t('secShift.mode3Title') },
-                      { count: 2, label: t('secShift.mode2Title') },
-                    ].map((mode) => {
-                      const active = shiftsPerDay === mode.count
-                      return (
-                        <button
-                          key={mode.count}
-                          type="button"
-                          onClick={() => handleShiftModeChange(mode.count)}
-                          disabled={savingShiftMode}
-                          aria-pressed={active}
-                          className={`rounded-lg py-2 text-xs font-semibold transition focus-ring disabled:opacity-60 ${
-                            active
-                              ? 'bg-[#0B1F3A] text-white shadow-xs'
-                              : 'text-[#475E7B] hover:text-[#0B1F3A]'
-                          }`}
-                        >
-                          {mode.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </section>
-
-                {/* Appoint Guard Form (with Custom Time support) */}
-                <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-3">
-                  <h3 className="text-sm font-bold text-[#0B1F3A]">
-                    {t('secShift.appointTitle')}
-                  </h3>
-                  {members.length === 0 ? (
-                    <p className="text-xs text-[#475E7B]">{t('secShift.noMembers')}</p>
-                  ) : (
-                    <form onSubmit={handleAppoint} className="flex flex-col gap-2.5">
-                      <label className="flex flex-col gap-1">
-                        <span className="text-xs font-semibold text-[#0B1F3A]">
-                          {t('secShift.approvedMember')}
-                        </span>
-                        <select
-                          value={selectedUserId}
-                          onChange={(e) => setSelectedUserId(e.target.value)}
-                          disabled={submitting}
-                          required
-                          className={INPUT_CLASS}
-                        >
-                          {members.map((member) => (
-                            <option key={member.userId} value={member.userId}>
-                              {member.name} ({t(`role.${member.role}`)}
-                              {member.block && member.flat ? `, ${member.block}-${member.flat}` : ''})
-                            </option>
-                          ))}
-                        </select>
-                        {selectedMember?.role === 'resident' && (
-                          <p className="rounded-lg bg-[#FFFBEB] border border-[#FDE68A] px-2.5 py-1.5 text-[11px] font-medium text-[#92400E] mt-0.5">
-                            {t('secShift.residentWarning')}
-                          </p>
-                        )}
-                      </label>
-
-                      <label className="flex flex-col gap-1">
-                        <span className="text-xs font-semibold text-[#0B1F3A]">
-                          {t('secShift.shiftIst')}
-                        </span>
-                        <select
-                          value={effectiveShiftSlot}
-                          onChange={(e) => setShiftSlot(e.target.value)}
-                          disabled={submitting}
-                          required
-                          className={INPUT_CLASS}
-                        >
-                          {shiftOptions.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {t(opt.labelKey)}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      {effectiveShiftSlot === 'custom' && (
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-semibold text-[#0B1F3A]">
-                              {t('gsc.startTime')}
-                            </span>
-                            <input
-                              type="time"
-                              value={customStart}
-                              onChange={(e) => setCustomStart(e.target.value)}
-                              disabled={submitting}
-                              required
-                              className={INPUT_CLASS}
-                            />
-                          </label>
-                          <label className="flex flex-col gap-1">
-                            <span className="text-xs font-semibold text-[#0B1F3A]">
-                              {t('gsc.endTime')}
-                            </span>
-                            <input
-                              type="time"
-                              value={customEnd}
-                              onChange={(e) => setCustomEnd(e.target.value)}
-                              disabled={submitting}
-                              required
-                              className={INPUT_CLASS}
-                            />
-                          </label>
-                        </div>
-                      )}
-
-                      <label className="flex flex-col gap-1">
-                        <span className="text-xs font-semibold text-[#0B1F3A]">
-                          {t('secShift.gateName')}
-                        </span>
-                        <input
-                          type="text"
-                          value={gateName}
-                          onChange={(e) => setGateName(e.target.value)}
-                          disabled={submitting}
-                          required
-                          className={INPUT_CLASS}
-                        />
-                      </label>
-
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="mt-1 min-h-11 w-full rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#153055] active:scale-[0.99] transition focus-ring disabled:opacity-50"
-                      >
-                        {submitting ? t('secShift.appointing') : t('secShift.appointBtn')}
-                      </button>
-                    </form>
-                  )}
-                </section>
-
                 {/* Assigned Shifts */}
                 <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-2.5">
                   <h3 className="text-sm font-bold text-[#0B1F3A]">
@@ -527,6 +400,188 @@ export default function GuardShifts() {
                     </ul>
                   </section>
                 )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Compact Header Row */}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold tracking-tight text-[#0B1F3A]">
+                  {t('secShift.title')}
+                </h2>
+                <p className="text-xs text-[#475E7B]">{t('secShift.subtitle')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={loadData}
+                disabled={loading}
+                aria-label={t('common.refresh')}
+                title={t('common.refresh')}
+                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-50"
+              >
+                <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
+
+            {feedback && (
+              <p
+                role="status"
+                className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-3 py-2 text-xs font-medium text-[#065F46]"
+              >
+                {t(feedback)}
+              </p>
+            )}
+            {error && (
+              <p
+                role="alert"
+                className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]"
+              >
+                {trErr(error.raw, error.fallback)}
+              </p>
+            )}
+
+            {loading ? (
+              <p className="rounded-2xl bg-white border border-[#CFE0F0] px-4 py-8 text-xs font-medium text-[#475E7B] text-center">
+                {t('secShift.loading')}
+              </p>
+            ) : (
+              <>
+                {/* Compact Shift Pattern Toggle */}
+                <section className="rounded-2xl bg-white border border-[#CFE0F0] p-3.5 shadow-xs flex flex-col gap-2">
+                  <span className="text-xs font-semibold text-[#475E7B]">
+                    {t('secShift.scheduleTitle')}
+                  </span>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#EBF3FA] p-1 border border-[#CFE0F0]">
+                    {[
+                      { count: 3, label: t('secShift.mode3Title') },
+                      { count: 2, label: t('secShift.mode2Title') },
+                    ].map((mode) => {
+                      const active = shiftsPerDay === mode.count
+                      return (
+                        <button
+                          key={mode.count}
+                          type="button"
+                          onClick={() => handleShiftModeChange(mode.count)}
+                          disabled={savingShiftMode}
+                          aria-pressed={active}
+                          className={`rounded-lg py-2 text-xs font-semibold transition focus-ring disabled:opacity-60 ${
+                            active
+                              ? 'bg-[#0B1F3A] text-white shadow-xs'
+                              : 'text-[#475E7B] hover:text-[#0B1F3A]'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
+
+                {/* Appoint Guard Form (with Custom Time support) */}
+                <section className="rounded-2xl bg-white border border-[#CFE0F0] p-4 shadow-xs flex flex-col gap-3">
+                  <h3 className="text-sm font-bold text-[#0B1F3A]">
+                    {t('secShift.appointTitle')}
+                  </h3>
+                  {members.length === 0 ? (
+                    <p className="text-xs text-[#475E7B]">{t('secShift.noMembers')}</p>
+                  ) : (
+                    <form onSubmit={handleAppoint} className="flex flex-col gap-2.5">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#0B1F3A]">
+                          {t('secShift.approvedMember')}
+                        </span>
+                        <select
+                          value={selectedUserId}
+                          onChange={(e) => setSelectedUserId(e.target.value)}
+                          disabled={submitting}
+                          required
+                          className={INPUT_CLASS}
+                        >
+                          {members.map((member) => (
+                            <option key={member.userId} value={member.userId}>
+                              {member.name} ({t(`role.${member.role}`)}
+                              {member.block && member.flat ? `, ${member.block}-${member.flat}` : ''})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#0B1F3A]">
+                          {t('secShift.shiftIst')}
+                        </span>
+                        <select
+                          value={effectiveShiftSlot}
+                          onChange={(e) => setShiftSlot(e.target.value)}
+                          disabled={submitting}
+                          required
+                          className={INPUT_CLASS}
+                        >
+                          {shiftOptions.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {t(opt.labelKey)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      {effectiveShiftSlot === 'custom' && (
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-xs font-semibold text-[#0B1F3A]">
+                              {t('gsc.startTime')}
+                            </span>
+                            <input
+                              type="time"
+                              value={customStart}
+                              onChange={(e) => setCustomStart(e.target.value)}
+                              disabled={submitting}
+                              required
+                              className={INPUT_CLASS}
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-xs font-semibold text-[#0B1F3A]">
+                              {t('gsc.endTime')}
+                            </span>
+                            <input
+                              type="time"
+                              value={customEnd}
+                              onChange={(e) => setCustomEnd(e.target.value)}
+                              disabled={submitting}
+                              required
+                              className={INPUT_CLASS}
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      <label className="flex flex-col gap-1">
+                        <span className="text-xs font-semibold text-[#0B1F3A]">
+                          {t('secShift.gateName')}
+                        </span>
+                        <input
+                          type="text"
+                          value={gateName}
+                          onChange={(e) => setGateName(e.target.value)}
+                          disabled={submitting}
+                          required
+                          className={INPUT_CLASS}
+                        />
+                      </label>
+
+                      <button
+                        type="submit"
+                        disabled={submitting}
+                        className="mt-1 min-h-11 w-full rounded-xl bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#153055] active:scale-[0.99] transition focus-ring disabled:opacity-50"
+                      >
+                        {submitting ? t('secShift.appointing') : t('secShift.appointBtn')}
+                      </button>
+                    </form>
+                  )}
+                </section>
               </>
             )}
           </>

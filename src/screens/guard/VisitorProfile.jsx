@@ -412,7 +412,7 @@ export default function VisitorProfile() {
                       className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                         item.activeVisit
                           ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-                          : 'bg-[#EBF3FA] border-[#CFE0F0] text-[#475E7B]'
+                          : 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
                       }`}
                     >
                       {item.activeVisit ? t('status.inside') : t('status.outside')}

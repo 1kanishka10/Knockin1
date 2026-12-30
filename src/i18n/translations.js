@@ -19,6 +19,7 @@ export const TRANSLATIONS = {
 
     // Secretary nav
     'nav.sec.joinRequests': 'Join Requests',
+    'nav.sec.appointGuard': 'Appoint Guard',
     'nav.sec.guardShifts': 'Guard Shifts',
     'nav.sec.societyCode': 'Society Code',
 
@@ -28,11 +29,10 @@ export const TRANSLATIONS = {
     'nav.res.alerts': 'Gate Alerts',
 
     // Guard nav
-    'nav.guard.home': 'Voice Entry',
+    'nav.guard.home': 'Home',
     'nav.guard.saved': 'Saved Visitors',
     'nav.guard.live': 'Live Gate Visits',
     'nav.guard.shifts': 'My Shifts',
-    'nav.guard.swap': 'Cover or Swap Shift',
 
     // Common
     'common.loading': 'Loading…',
@@ -108,6 +108,7 @@ export const TRANSLATIONS = {
     'status.alert': 'Alert',
     'badge.complete': 'Verified',
     'badge.residentVerified': 'Resident approved',
+    'badge.noApproval': 'No resident approval',
     'badge.generalVisitor': 'General visitor',
 
     // Login / Sign Up
@@ -244,7 +245,7 @@ export const TRANSLATIONS = {
     // Secretary JoinRequests
     'secJoin.title': 'Join Requests',
     'secJoin.subtitle': 'Review and approve resident or guard requests for your society.',
-    'secJoin.guardShifts': 'Guard Shifts',
+    'secJoin.guardShifts': 'Appoint Guard',
     'secJoin.statusLabel': 'Filter by status',
     'secJoin.loading': 'Loading join requests…',
     'secJoin.empty': 'No join requests found.',
@@ -262,7 +263,7 @@ export const TRANSLATIONS = {
     'secJoin.errRemoveMember': 'Could not remove member.',
 
     // Secretary GuardShifts
-    'secShift.title': 'Guard Shifts',
+    'secShift.title': 'Appoint Guard',
     'secShift.subtitle': 'Assign shifts and custom timings.',
     'secShift.joinRequests': 'Join Requests',
     'secShift.loading': 'Loading shifts…',
@@ -372,7 +373,7 @@ export const TRANSLATIONS = {
     'gh.savedSearchPlaceholder': 'Search by name or phone…',
     'gh.savedLoading': 'Loading saved visitors…',
     'gh.savedEmpty': 'No matching saved visitors found.',
-    'gh.speakPhone': 'Speak Phone Number',
+    'gh.speakPhone': 'Speak Name or Phone Number',
     'gh.listeningTapStop': 'Listening… Tap to Stop',
     'gh.noPhone': 'No phone',
     'gh.generalVisit': 'General',
@@ -825,6 +826,7 @@ export const TRANSLATIONS = {
 
     // Secretary nav
     'nav.sec.joinRequests': 'जॉइन आवेदन',
+    'nav.sec.appointGuard': 'गार्ड नियुक्त करें',
     'nav.sec.guardShifts': 'गार्ड शिफ़्ट',
     'nav.sec.societyCode': 'सोसायटी कोड',
 
@@ -834,11 +836,10 @@ export const TRANSLATIONS = {
     'nav.res.alerts': 'गेट अलर्ट',
 
     // Guard nav
-    'nav.guard.home': 'आवाज़ से एंट्री',
+    'nav.guard.home': 'होम',
     'nav.guard.saved': 'सेव विज़िटर',
     'nav.guard.live': 'लाइव गेट विज़िट',
     'nav.guard.shifts': 'मेरी शिफ़्ट',
-    'nav.guard.swap': 'शिफ़्ट कवर या बदलें',
 
     // Common
     'common.loading': 'लोड हो रहा है…',
@@ -914,6 +915,7 @@ export const TRANSLATIONS = {
     'status.alert': 'चेतावनी',
     'badge.complete': 'सत्यापित',
     'badge.residentVerified': 'निवासी से मंज़ूर',
+    'badge.noApproval': 'निवासी की मंज़ूरी नहीं',
     'badge.generalVisitor': 'सामान्य विज़िटर',
 
     // Login / Sign Up
@@ -1050,7 +1052,7 @@ export const TRANSLATIONS = {
     // Secretary JoinRequests
     'secJoin.title': 'जॉइन आवेदन',
     'secJoin.subtitle': 'अपनी सोसायटी के निवासी और गार्ड आवेदनों की समीक्षा करें।',
-    'secJoin.guardShifts': 'गार्ड शिफ़्ट',
+    'secJoin.guardShifts': 'गार्ड नियुक्त करें',
     'secJoin.statusLabel': 'स्थिति से फ़िल्टर करें',
     'secJoin.loading': 'आवेदन लोड हो रहे हैं…',
     'secJoin.empty': 'कोई जॉइन आवेदन नहीं मिला।',
@@ -1068,7 +1070,7 @@ export const TRANSLATIONS = {
     'secJoin.errRemoveMember': 'सदस्य को नहीं हटाया जा सका।',
 
     // Secretary GuardShifts
-    'secShift.title': 'गार्ड शिफ़्ट',
+    'secShift.title': 'गार्ड नियुक्त करें',
     'secShift.subtitle': 'शिफ़्ट और अपना समय तय करें।',
     'secShift.joinRequests': 'जॉइन आवेदन',
     'secShift.loading': 'शिफ़्ट लोड हो रही हैं…',
@@ -1178,7 +1180,7 @@ export const TRANSLATIONS = {
     'gh.savedSearchPlaceholder': 'नाम या फ़ोन से खोजें…',
     'gh.savedLoading': 'सेव विज़िटर लोड हो रहे हैं…',
     'gh.savedEmpty': 'कोई मिलता हुआ सेव विज़िटर नहीं मिला।',
-    'gh.speakPhone': 'फ़ोन नंबर बोलें',
+    'gh.speakPhone': 'नाम या फ़ोन नंबर बोलें',
     'gh.listeningTapStop': 'सुन रहे हैं… रोकने के लिए टैप करें',
     'gh.noPhone': 'फ़ोन नहीं',
     'gh.generalVisit': 'सामान्य',

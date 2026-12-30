@@ -41,10 +41,20 @@ export function StopGlyph({ className = 'w-10 h-10' }) {
 }
 
 export function GuardShieldIcon({ variant = 'green', className = 'w-6 h-7 shrink-0', title }) {
-  const isGreen = variant === 'green'
-  const fill = isGreen ? '#15803D' : '#B45309'
+  const fill =
+    variant === 'green'
+      ? '#15803D'
+      : variant === 'gold' || variant === 'yellow'
+        ? '#EAB308'
+        : '#DC2626'
   const figure = '#FFFFFF'
-  const label = title || (isGreen ? 'Verified' : 'Resident approved')
+  const label =
+    title ||
+    (variant === 'green'
+      ? 'Verified'
+      : variant === 'gold' || variant === 'yellow'
+        ? 'Resident approved'
+        : 'No resident approval')
 
   return (
     <svg className={className} viewBox="0 0 24 28" role="img" aria-label={label}>
