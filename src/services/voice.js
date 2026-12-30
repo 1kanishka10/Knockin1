@@ -34,11 +34,19 @@ function requireSupabase() {
  *   houses: Array<{ block: string, flat: string }>
  * }>}
  */
-export async function parseVoice({ transcript, language = 'hi-IN', societyId = null }) {
+export async function parseVoice({
+  transcript = '',
+  audioBase64 = null,
+  audioMimeType = null,
+  language = 'hi-IN',
+  societyId = null,
+}) {
   const client = requireSupabase()
   const cleanTranscript = String(transcript || '').trim()
+  const cleanAudio = typeof audioBase64 === 'string' ? audioBase64.trim() : ''
+  const isAudioMode = Boolean(cleanAudio)
 
-  if (!cleanTranscript) {
+  if (!isAudioMode && !cleanTranscript) {
     throw new Error('No speech was captured. Please tap the mic and speak again.')
   }
 
@@ -58,11 +66,20 @@ export async function parseVoice({ transcript, language = 'hi-IN', societyId = n
         'Content-Type': 'application/json',
         Authorization: `Bearer ${accessToken}`,
       },
-      body: JSON.stringify({
-        transcript: cleanTranscript,
-        language,
-        societyId: societyId || null,
-      }),
+      body: JSON.stringify(
+        isAudioMode
+          ? {
+              audioBase64: cleanAudio,
+              audioMimeType: audioMimeType || 'audio/mp4',
+              language,
+              societyId: societyId || null,
+            }
+          : {
+              transcript: cleanTranscript,
+              language,
+              societyId: societyId || null,
+            },
+      ),
     })
     payload = await response.json().catch(() => null)
   } catch {
