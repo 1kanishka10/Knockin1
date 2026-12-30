@@ -20,6 +20,7 @@ import {
   createVisit,
   findVisitor,
   getMyGuardShifts,
+  isIosDevice,
   listVisits,
   listVisitTargetResidents,
   markIn,
@@ -47,7 +48,6 @@ import {
 } from '../../utils/speech.js'
 import { isReturnVisit } from '../../utils/visitorStatus.js'
 
-const SILENCE_AUTO_STOP_MS = 5000
 const MAX_AUDIO_RECORD_MS = 120000
 
 function getVisitorShieldVariant(visitor) {
@@ -744,7 +744,7 @@ export default function GuardHome() {
     stopSpeaking()
 
     const SpeechRecognition = getSpeechRecognitionConstructor()
-    if (!SpeechRecognition || isIosChrome()) {
+    if (!SpeechRecognition || isIosDevice() || isIosChrome()) {
       startAudioRecordingFallback()
       return
     }
@@ -759,24 +759,10 @@ export default function GuardHome() {
     let hadError = false
     let latestInterim = ''
 
-    const scheduleAutoStop = () => {
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-      silenceTimerRef.current = setTimeout(() => {
-        silenceTimerRef.current = null
-        if (recognitionRef.current === recognition) {
-          try {
-            recognition.stop()
-          } catch {
-            // Ignore stop error.
-          }
-        }
-      }, SILENCE_AUTO_STOP_MS)
-    }
-
     recognition.onstart = () => {
       if (mountedRef.current) {
         setListening(true)
-        setStatusMessage(t('gh.listening'))
+        setStatusMessage(t('gh.listeningTapStop'))
       }
     }
 
@@ -799,7 +785,6 @@ export default function GuardHome() {
         setTranscript(sessionTextRef.current)
         setStatusMessage(sessionTextRef.current)
       }
-      scheduleAutoStop()
     }
 
     recognition.onerror = (event) => {
