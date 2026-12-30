@@ -59,7 +59,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Enter the 6-digit OTP code.' })
   }
 
-  if (visitorId && (!societyId || !rawPhone)) {
+  if (visitorId) {
     const { data: visitor, error: visitorError } = await admin
       .from('visitors')
       .select('id, society_id, phone')
@@ -72,8 +72,15 @@ export default async function handler(req, res) {
     if (!visitor) {
       return res.status(404).json({ error: 'Visitor profile not found.' })
     }
-    societyId = societyId || visitor.society_id
-    rawPhone = rawPhone || visitor.phone
+    if (societyId && societyId !== visitor.society_id) {
+      return res.status(400).json({ error: 'Visitor does not belong to the specified society.' })
+    }
+    const visitorPhone = normalizeIndianE164(visitor.phone)
+    if (rawPhone && normalizeIndianE164(rawPhone) !== visitorPhone) {
+      return res.status(400).json({ error: 'Phone number does not match this visitor profile.' })
+    }
+    societyId = visitor.society_id
+    rawPhone = visitor.phone
   }
 
   const phone = normalizeIndianE164(rawPhone)
