@@ -47,8 +47,8 @@ import {
 } from '../../utils/speech.js'
 import { isReturnVisit } from '../../utils/visitorStatus.js'
 
-const SILENCE_AUTO_STOP_MS = 3500
-const MAX_AUDIO_RECORD_MS = 20000
+const SILENCE_AUTO_STOP_MS = 5000
+const MAX_AUDIO_RECORD_MS = 120000
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
@@ -756,9 +756,8 @@ export default function GuardHome() {
     recognition.interimResults = true
     recognition.maxAlternatives = 1
 
-    let finalBuffer = ''
-    let interimBuffer = ''
     let hadError = false
+    let latestInterim = ''
 
     const scheduleAutoStop = () => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
@@ -789,15 +788,18 @@ export default function GuardHome() {
         if (event.results[i].isFinal) nextFinal += `${chunk} `
         else nextInterim += `${chunk} `
       }
-      finalBuffer = nextFinal.trim()
-      interimBuffer = nextInterim.trim()
-      const combined = [finalBuffer, interimBuffer].filter(Boolean).join(' ').trim()
-      sessionTextRef.current = combined
-      if (mountedRef.current) {
-        setTranscript(combined)
-        setStatusMessage(combined)
+      latestInterim = nextInterim.trim()
+      const combined = [nextFinal.trim(), latestInterim].filter(Boolean).join(' ').trim()
+      if (!combined) return
+      // Only update sessionTextRef with the fullest transcript so earlier words are never dropped.
+      if (combined.length >= sessionTextRef.current.length || nextFinal.trim()) {
+        sessionTextRef.current = combined
       }
-      if (combined) scheduleAutoStop()
+      if (mountedRef.current) {
+        setTranscript(sessionTextRef.current)
+        setStatusMessage(sessionTextRef.current)
+      }
+      scheduleAutoStop()
     }
 
     recognition.onerror = (event) => {

@@ -17,7 +17,7 @@ const RETRY_DELAY_MS = 1000
 const RETRYABLE_STATUSES = new Set([429, 500, 503])
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403])
 const BUSY_ERROR_MESSAGE = 'AI is busy. Tap Parse again or type the details'
-const MAX_TRANSCRIPT_LENGTH = 2000
+const MAX_TRANSCRIPT_LENGTH = 20000
 const MAX_AUDIO_BASE64_LENGTH = 4_000_000 // ~3 MB audio clip, well under Vercel 4.5 MB body limit
 const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'audio/mp4',
