@@ -46,8 +46,7 @@ Knockin replaces the paper register with an installable mobile PWA designed for 
   - **Yellow** — Resident approved only
   - **Red** — No resident approval
 - **Status tags:** green **In** / **Inside** and matching red **Out** / **Outside** tags.
-- **Side panel:** `Home` (home icon), `Saved Visitors`, and `Live Gate Visits`. *(The old "Cover or Swap Shift" UI has been removed from the Guard interface.)*
-
+- **Side panel:** `Home` (home icon), `Saved Visitors`, and `Live Gate Visits`.
 ### Resident
 - **Join a society** with society name (case-insensitive), join code, full name, block/wing, flat number, optional resident count, and compulsory live camera selfie.
 - **Pending / Rejected status screen** — refresh approval status, view secretary notes, **Cancel Request** while pending, or **Apply Again** if rejected.
