@@ -358,3 +358,27 @@ Before running `011_demo_seed.sql`, add these test numbers in **Supabase Dashboa
 - **SMS gateway dependency:** Real SMS OTP delivery requires configuring Supabase's **Send SMS Hook** and at least one SMS provider (`textbee`, `2factor`, `fast2sms`, or `twilio`). Note that free Android-SIM gateways (like TextBee) depend on the host phone staying online.
 - **Web Push requirements:** Push notifications require HTTPS, user permission, and browser PushManager support (not supported in all desktop/iOS web views).
 - **Gemini availability & rate limits:** Voice parsing depends on Google Gemini API availability and quota; when rate-limited or unreachable, guards must retry or enter details manually.
+
+---
+
+## Team Contributions
+
+Team Axioms built Knockin together, with each member taking ownership of a distinct area. The idea grew out of everyday challenges we observed in residential societies, where guards still rely on paper registers and complex apps can be hard to use. Our goal was to build a secure, dependable gate-entry system that remains simple enough for any guard to operate.
+
+### Kanishka Panwar: Team Lead, Architecture & Core Engineering
+- Led the team, defining product scope, application architecture, and the frontend service layer.
+- Designed the Supabase Postgres schema, Row Level Security (RLS) policies, and role-based access for secretaries, guards, and residents.
+- Built the voice-first entry pipeline combining browser speech recognition and Google Gemini parsing, with read-back in Hindi and English.
+- Implemented real-time resident approvals, Web Push notifications, automated data retention cleanup, repository merges, and production deployment.
+
+### Preeti Banga: Design & User Experience
+- Created the initial screen mockups and early prototype that shaped the product concept.
+- Designed the in-app screens and Knockin's visual identity, including the logo, tagline, and splash screen.
+
+### Sanchi Bansal: Authentication & Final Integration
+- Configured real SMS OTP authentication and strengthened login security.
+- Refined the unified mobile layout, resident screens, and custom guard shift workflows.
+- Supported final deployment, technical flow alignment, and the project presentation.
+
+### Shared Responsibilities
+Problem discovery, visitor workflow design, peer code reviews, and preparation of the final submission.
