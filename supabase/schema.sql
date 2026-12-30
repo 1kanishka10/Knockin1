@@ -138,7 +138,7 @@ create table public.visits (
   vehicle_number text,
   visit_type text not null check (visit_type in ('houses', 'general')),
   gate_status text not null default 'waiting' check (gate_status in ('waiting', 'in', 'out')),
-  created_by_guard_id uuid not null,
+  created_by_guard_id uuid,
   in_at timestamptz,
   out_at timestamptz,
   raw_transcript text,
@@ -151,7 +151,7 @@ create table public.visits (
   constraint visits_guard_same_society_fk
     foreign key (created_by_guard_id, society_id)
     references public.memberships (user_id, society_id)
-    on delete restrict,
+    on delete set null (created_by_guard_id),
   constraint visits_gate_timestamps_check check (
     (gate_status = 'waiting' and in_at is null and out_at is null)
     or (gate_status = 'in' and in_at is not null and out_at is null)
