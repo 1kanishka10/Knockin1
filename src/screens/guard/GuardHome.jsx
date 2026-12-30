@@ -20,6 +20,7 @@ import {
   createVisit,
   findVisitor,
   getMyGuardShifts,
+  isIosDevice,
   listVisits,
   listVisitTargetResidents,
   markIn,
@@ -34,16 +35,20 @@ import {
 } from '../../services/index.js'
 import { sanitizePhoneDigits } from '../../utils/phone.js'
 import {
+  blobToBase64,
   buildReadbackSpeech,
   extractDigitsFromSpeech,
   getSpeechErrorMessage,
   getSpeechRecognitionConstructor,
+  isAudioRecordingSupported,
+  isIosChrome,
+  pickRecorderMimeType,
   speakText,
   stopSpeaking,
 } from '../../utils/speech.js'
 import { isReturnVisit } from '../../utils/visitorStatus.js'
 
-const SILENCE_AUTO_STOP_MS = 1800
+const MAX_AUDIO_RECORD_MS = 120000
 
 function getVisitorShieldVariant(visitor) {
   const hasVerifiedHouse = (visitor?.verifiedHouses?.length || 0) > 0
@@ -130,6 +135,11 @@ export default function GuardHome() {
   const savedRecognitionRef = useRef(null)
   const otpRecognitionRef = useRef(null)
   const silenceTimerRef = useRef(null)
+  const mediaRecorderRef = useRef(null)
+  const mediaStreamRef = useRef(null)
+  const audioChunksRef = useRef([])
+  const abortAudioRef = useRef(false)
+  const maxRecordTimerRef = useRef(null)
   const sessionTextRef = useRef('')
   const autoMarkedInRef = useRef(new Set())
   const draftRef = useRef({
@@ -151,6 +161,19 @@ export default function GuardHome() {
     return () => {
       mountedRef.current = false
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
+      if (maxRecordTimerRef.current) clearTimeout(maxRecordTimerRef.current)
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        abortAudioRef.current = true
+        try {
+          mediaRecorderRef.current.stop()
+        } catch {
+          // Ignore stop errors.
+        }
+      }
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+      }
       for (const ref of [recognitionRef, savedRecognitionRef, otpRecognitionRef]) {
         if (ref.current) {
           try {
@@ -356,6 +379,30 @@ export default function GuardHome() {
       clearTimeout(silenceTimerRef.current)
       silenceTimerRef.current = null
     }
+    if (maxRecordTimerRef.current) {
+      clearTimeout(maxRecordTimerRef.current)
+      maxRecordTimerRef.current = null
+    }
+    if (mediaRecorderRef.current) {
+      const recorder = mediaRecorderRef.current
+      abortAudioRef.current = Boolean(abort)
+      const isActive = recorder.state !== 'inactive'
+      if (isActive) {
+        try {
+          recorder.stop()
+        } catch {
+          // Ignore stop/abort errors.
+        }
+      }
+      if (abort || !isActive) {
+        mediaRecorderRef.current = null
+        if (mediaStreamRef.current) {
+          mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+          mediaStreamRef.current = null
+        }
+        setListening(false)
+      }
+    }
     if (recognitionRef.current) {
       try {
         if (abort) recognitionRef.current.abort()
@@ -468,6 +515,54 @@ export default function GuardHome() {
     return true
   }
 
+  async function applyParsedVoiceResult(result, fallbackLang = null) {
+    if (!mountedRef.current) return
+    const resolvedTranscript = String(result.rawTranscript || '').trim()
+    const detectedLang = fallbackLang || detectSpeakerLanguage(resolvedTranscript)
+    setSpeakerLang(detectedLang)
+    if (resolvedTranscript) setTranscript(resolvedTranscript)
+
+    const current = draftRef.current
+    const parsedPhone = result.phone ? sanitizePhoneDigits(result.phone) : ''
+    const currentPhone = sanitizePhoneDigits(current.phone)
+    const nextPhone =
+      parsedPhone.length === 10
+        ? parsedPhone
+        : currentPhone.length === 10
+          ? currentPhone
+          : parsedPhone || currentPhone
+    const nextDraft = {
+      name: result.name || current.name,
+      nameHi: result.name ? result.nameHi || null : current.nameHi,
+      phone: nextPhone,
+      occupation: result.occupation || current.occupation,
+      occupationHi: result.occupation ? result.occupationHi || null : current.occupationHi,
+      visitType:
+        result.visitType === 'general'
+          ? 'general'
+          : result.visitType === 'houses' && result.houses.length > 0
+            ? 'houses'
+            : current.visitType,
+      houses:
+        result.visitType === 'general'
+          ? [{ block: '', flat: '' }]
+          : result.visitType === 'houses' && result.houses.length > 0
+            ? result.houses.map((h) => ({ block: h.block || '', flat: h.flat || '' }))
+            : current.houses,
+    }
+
+    setName(nextDraft.name)
+    setNameHi(nextDraft.nameHi)
+    setPhone(nextDraft.phone)
+    setOccupation(nextDraft.occupation)
+    setOccupationHi(nextDraft.occupationHi)
+    setVisitType(nextDraft.visitType)
+    setHouses(nextDraft.houses)
+    draftRef.current = nextDraft
+
+    await checkAndAdvance(nextDraft, detectedLang)
+  }
+
   async function handleParseCapturedSpeech(textToParse) {
     const clean = String(textToParse || '').trim()
     if (!clean) {
@@ -488,45 +583,152 @@ export default function GuardHome() {
         language: 'hi-IN',
         societyId: userSocietyId,
       })
-      if (!mountedRef.current) return
-
-      const current = draftRef.current
-      const nextDraft = {
-        name: result.name || current.name,
-        nameHi: result.name ? result.nameHi || null : current.nameHi,
-        phone: result.phone ? sanitizePhoneDigits(result.phone) || current.phone : current.phone,
-        occupation: result.occupation || current.occupation,
-        occupationHi: result.occupation ? result.occupationHi || null : current.occupationHi,
-        visitType:
-          result.visitType === 'general'
-            ? 'general'
-            : result.visitType === 'houses' && result.houses.length > 0
-              ? 'houses'
-              : current.visitType,
-        houses:
-          result.visitType === 'general'
-            ? [{ block: '', flat: '' }]
-            : result.visitType === 'houses' && result.houses.length > 0
-              ? result.houses.map((h) => ({ block: h.block || '', flat: h.flat || '' }))
-              : current.houses,
-      }
-
-      setName(nextDraft.name)
-      setNameHi(nextDraft.nameHi)
-      setPhone(nextDraft.phone)
-      setOccupation(nextDraft.occupation)
-      setOccupationHi(nextDraft.occupationHi)
-      setVisitType(nextDraft.visitType)
-      setHouses(nextDraft.houses)
-      draftRef.current = nextDraft
-
-      await checkAndAdvance(nextDraft, detectedLang)
+      await applyParsedVoiceResult(result, detectedLang)
     } catch (err) {
       if (!mountedRef.current) return
       setStatusMessage('')
       setVoiceError({ raw: err?.message, fallback: 'gl.errParse' })
     } finally {
       if (mountedRef.current) setParsing(false)
+    }
+  }
+
+  async function handleParseRecordedAudio(blob, mimeType) {
+    if (!blob || blob.size < 256) {
+      setVoiceError({ fallback: 'gl.errNoSpeech' })
+      return
+    }
+    setParsing(true)
+    setVoiceError(null)
+    setStatusMessage(t('gh.understanding'))
+    try {
+      const audioBase64 = await blobToBase64(blob)
+      const result = await parseVoice({
+        audioBase64,
+        audioMimeType: mimeType || blob.type || 'audio/mp4',
+        language: 'hi-IN',
+        societyId: userSocietyId,
+      })
+      await applyParsedVoiceResult(result)
+    } catch (err) {
+      if (!mountedRef.current) return
+      setStatusMessage('')
+      setVoiceError({ raw: err?.message, fallback: 'gl.errParse' })
+    } finally {
+      if (mountedRef.current) setParsing(false)
+    }
+  }
+
+  async function startAudioRecordingFallback() {
+    if (!isAudioRecordingSupported()) {
+      setVoiceError({ fallback: 'gl.errSpeechUnsupported' })
+      return
+    }
+    abortAudioRef.current = false
+    audioChunksRef.current = []
+
+    let stream
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    } catch (err) {
+      if (!mountedRef.current) return
+      const errName = err?.name || ''
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setVoiceError({ raw: getSpeechErrorMessage('not-allowed'), fallback: 'gl.errMicStart' })
+      } else {
+        setVoiceError({ raw: err?.message, fallback: 'gl.errMicStart' })
+      }
+      return
+    }
+
+    if (!mountedRef.current) {
+      stream.getTracks().forEach((track) => track.stop())
+      return
+    }
+
+    mediaStreamRef.current = stream
+    const mimeType = pickRecorderMimeType()
+    let recorder
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+    } catch {
+      try {
+        recorder = new MediaRecorder(stream)
+      } catch (err) {
+        stream.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+        setVoiceError({ raw: err?.message, fallback: 'gl.errMicStart' })
+        return
+      }
+    }
+
+    recorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        audioChunksRef.current.push(event.data)
+      }
+    }
+
+    recorder.onerror = () => {
+      if (maxRecordTimerRef.current) {
+        clearTimeout(maxRecordTimerRef.current)
+        maxRecordTimerRef.current = null
+      }
+      mediaRecorderRef.current = null
+      audioChunksRef.current = []
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+      }
+      if (!mountedRef.current) return
+      setListening(false)
+      setStatusMessage('')
+      setVoiceError({ fallback: 'gl.errMicStart' })
+    }
+
+    recorder.onstop = () => {
+      const resolvedMime = recorder.mimeType || mimeType || 'audio/mp4'
+      const chunks = audioChunksRef.current
+      audioChunksRef.current = []
+      mediaRecorderRef.current = null
+      if (maxRecordTimerRef.current) {
+        clearTimeout(maxRecordTimerRef.current)
+        maxRecordTimerRef.current = null
+      }
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+      }
+      if (!mountedRef.current) return
+      setListening(false)
+      if (abortAudioRef.current) {
+        abortAudioRef.current = false
+        return
+      }
+      const blob = new Blob(chunks, { type: resolvedMime })
+      handleParseRecordedAudio(blob, resolvedMime)
+    }
+
+    mediaRecorderRef.current = recorder
+    try {
+      recorder.start(250)
+      setListening(true)
+      setStatusMessage(t('gh.listeningTapStop'))
+      maxRecordTimerRef.current = setTimeout(() => {
+        maxRecordTimerRef.current = null
+        if (mediaRecorderRef.current === recorder && recorder.state !== 'inactive') {
+          try {
+            recorder.stop()
+          } catch {
+            // Ignore stop error.
+          }
+        }
+      }, MAX_AUDIO_RECORD_MS)
+    } catch (err) {
+      stream.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
+      mediaRecorderRef.current = null
+      setListening(false)
+      setVoiceError({ raw: err?.message, fallback: 'gl.errMicStart' })
     }
   }
 
@@ -542,8 +744,8 @@ export default function GuardHome() {
     stopSpeaking()
 
     const SpeechRecognition = getSpeechRecognitionConstructor()
-    if (!SpeechRecognition) {
-      setVoiceError({ fallback: 'gl.errSpeechUnsupported' })
+    if (!SpeechRecognition || isIosDevice() || isIosChrome()) {
+      startAudioRecordingFallback()
       return
     }
 
@@ -554,28 +756,13 @@ export default function GuardHome() {
     recognition.interimResults = true
     recognition.maxAlternatives = 1
 
-    let finalBuffer = ''
-    let interimBuffer = ''
     let hadError = false
-
-    const scheduleAutoStop = () => {
-      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
-      silenceTimerRef.current = setTimeout(() => {
-        silenceTimerRef.current = null
-        if (recognitionRef.current === recognition) {
-          try {
-            recognition.stop()
-          } catch {
-            // Ignore stop error.
-          }
-        }
-      }, SILENCE_AUTO_STOP_MS)
-    }
+    let latestInterim = ''
 
     recognition.onstart = () => {
       if (mountedRef.current) {
         setListening(true)
-        setStatusMessage(t('gh.listening'))
+        setStatusMessage(t('gh.listeningTapStop'))
       }
     }
 
@@ -587,15 +774,17 @@ export default function GuardHome() {
         if (event.results[i].isFinal) nextFinal += `${chunk} `
         else nextInterim += `${chunk} `
       }
-      finalBuffer = nextFinal.trim()
-      interimBuffer = nextInterim.trim()
-      const combined = [finalBuffer, interimBuffer].filter(Boolean).join(' ').trim()
-      sessionTextRef.current = combined
-      if (mountedRef.current) {
-        setTranscript(combined)
-        setStatusMessage(combined)
+      latestInterim = nextInterim.trim()
+      const combined = [nextFinal.trim(), latestInterim].filter(Boolean).join(' ').trim()
+      if (!combined) return
+      // Only update sessionTextRef with the fullest transcript so earlier words are never dropped.
+      if (combined.length >= sessionTextRef.current.length || nextFinal.trim()) {
+        sessionTextRef.current = combined
       }
-      if (combined) scheduleAutoStop()
+      if (mountedRef.current) {
+        setTranscript(sessionTextRef.current)
+        setStatusMessage(sessionTextRef.current)
+      }
     }
 
     recognition.onerror = (event) => {
@@ -1162,7 +1351,13 @@ export default function GuardHome() {
 
             <button
               type="button"
-              onClick={() => checkAndAdvance()}
+              onClick={() => {
+                if (listening) {
+                  stopHomeRecognition({ abort: false })
+                  return
+                }
+                checkAndAdvance()
+              }}
               disabled={!userIsOnShift || parsing}
               className="shrink-0 w-[64px] h-[64px] rounded-full bg-[#065F46] text-white font-bold text-sm shadow-sm hover:bg-[#047857] active:scale-95 transition focus-ring disabled:opacity-45"
             >

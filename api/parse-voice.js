@@ -17,7 +17,26 @@ const RETRY_DELAY_MS = 1000
 const RETRYABLE_STATUSES = new Set([429, 500, 503])
 const NON_RETRYABLE_STATUSES = new Set([400, 401, 403])
 const BUSY_ERROR_MESSAGE = 'AI is busy. Tap Parse again or type the details'
-const MAX_TRANSCRIPT_LENGTH = 2000
+const MAX_TRANSCRIPT_LENGTH = 20000
+const MAX_AUDIO_BASE64_LENGTH = 4_000_000 // ~3 MB audio clip, well under Vercel 4.5 MB body limit
+const ALLOWED_AUDIO_MIME_TYPES = new Set([
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/m4a',
+  'audio/aac',
+  'audio/webm',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/wav',
+])
+
+function normalizeAudioMimeType(raw) {
+  if (typeof raw !== 'string') return null
+  const base = raw.split(';')[0].trim().toLowerCase()
+  if (!ALLOWED_AUDIO_MIME_TYPES.has(base)) return null
+  if (base === 'audio/m4a' || base === 'audio/x-m4a') return 'audio/mp4'
+  return base
+}
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -238,6 +257,7 @@ const SYSTEM_INSTRUCTION = [
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
+    transcript: { type: 'STRING', nullable: true },
     name: { type: 'STRING', nullable: true },
     nameHi: { type: 'STRING', nullable: true },
     phone: { type: 'STRING', nullable: true },
@@ -290,6 +310,9 @@ export default async function handler(req, res) {
 
   const body = req.body && typeof req.body === 'object' ? req.body : {}
   const transcript = typeof body.transcript === 'string' ? body.transcript.trim() : ''
+  const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : ''
+  const audioMimeType = normalizeAudioMimeType(body.audioMimeType)
+  const isAudioMode = Boolean(audioBase64)
   const language = typeof body.language === 'string' ? body.language.trim() || 'hi-IN' : 'hi-IN'
   const societyId = typeof body.societyId === 'string' ? body.societyId.trim() || null : null
 
@@ -298,12 +321,20 @@ export default async function handler(req, res) {
     return res.status(authCheck.status).json({ error: authCheck.error })
   }
 
-  if (!transcript) {
-    return res.status(400).json({ error: 'No speech transcript received. Please speak again.' })
-  }
-
-  if (transcript.length > MAX_TRANSCRIPT_LENGTH) {
-    return res.status(400).json({ error: 'Transcript is too long. Please keep it short.' })
+  if (isAudioMode) {
+    if (!audioMimeType) {
+      return res.status(400).json({ error: 'Unsupported audio format. Please try again.' })
+    }
+    if (audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
+      return res.status(400).json({ error: 'Recording is too long. Please keep it short.' })
+    }
+  } else {
+    if (!transcript) {
+      return res.status(400).json({ error: 'No speech transcript received. Please speak again.' })
+    }
+    if (transcript.length > MAX_TRANSCRIPT_LENGTH) {
+      return res.status(400).json({ error: 'Transcript is too long. Please keep it short.' })
+    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY
@@ -313,6 +344,20 @@ export default async function handler(req, res) {
     })
   }
 
+  const userParts = isAudioMode
+    ? [
+        {
+          text: `Language hint: ${language}\nTranscribe the spoken visitor gate-entry audio accurately into "transcript" (preserve Hindi in Devanagari if spoken in Hindi, otherwise English), and extract the structured visitor fields.`,
+        },
+        {
+          inlineData: {
+            mimeType: audioMimeType,
+            data: audioBase64,
+          },
+        },
+      ]
+    : [{ text: `Language hint: ${language}\nTranscript: ${transcript}` }]
+
   const primaryModel = (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL
   const requestBody = JSON.stringify({
     systemInstruction: {
@@ -321,7 +366,7 @@ export default async function handler(req, res) {
     contents: [
       {
         role: 'user',
-        parts: [{ text: `Language hint: ${language}\nTranscript: ${transcript}` }],
+        parts: userParts,
       },
     ],
     generationConfig: {
@@ -385,9 +430,12 @@ export default async function handler(req, res) {
   }
 
   const parsed = normalizeParsedOutput(parsedRaw)
+  const resolvedTranscript = isAudioMode
+    ? cleanNullableString(parsedRaw?.transcript) || ''
+    : transcript
 
   return res.status(200).json({
-    transcript,
+    transcript: resolvedTranscript,
     language,
     model: usedModel,
     parsed,
