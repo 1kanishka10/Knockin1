@@ -31,7 +31,7 @@ export function getGateStatusBadgeClass(gateStatus) {
     case 'in':
       return 'bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0]'
     case 'out':
-      return 'bg-[#F3F7FB] text-[#475E7B] border border-[#CFE0F0]'
+      return 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
     default:
       return 'bg-[#EBF3FA] text-[#0B1F3A] border border-[#CFE0F0]'
   }

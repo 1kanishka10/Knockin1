@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CalendarIcon, KeyIcon, RefreshIcon, UsersIcon } from '../../components/AppIcons.jsx'
+import { CalendarIcon, ClockIcon, KeyIcon, RefreshIcon, UsersIcon } from '../../components/AppIcons.jsx'
 import AppShell from '../../components/AppShell.jsx'
 import ShareSocietyCode from '../../components/ShareSocietyCode.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -151,15 +151,22 @@ export default function JoinRequests() {
     }
   }
 
+  const visibleRequests = requests.filter((req) => req.userId !== user?.id)
+
   const navItems = [
     { id: 'requests', label: t('nav.sec.joinRequests'), icon: UsersIcon },
-    { id: 'shifts', label: t('nav.sec.guardShifts'), icon: CalendarIcon },
+    { id: 'appoint', label: t('nav.sec.appointGuard'), icon: CalendarIcon },
+    { id: 'assigned', label: t('nav.sec.guardShifts'), icon: ClockIcon },
     { id: 'code', label: t('nav.sec.societyCode'), icon: KeyIcon },
   ]
 
   function handleSelectNav(id) {
-    if (id === 'shifts') {
-      navigate('/secretary/guard-shifts')
+    if (id === 'appoint') {
+      navigate('/secretary/guard-shifts', { state: { view: 'appoint' } })
+      return
+    }
+    if (id === 'assigned') {
+      navigate('/secretary/guard-shifts', { state: { view: 'assigned' } })
       return
     }
     setActiveView(id)
@@ -210,7 +217,7 @@ export default function JoinRequests() {
                 disabled={loading}
                 aria-label={t('common.refresh')}
                 title={t('common.refresh')}
-                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring disabled:opacity-50"
+                className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-50"
               >
                 <RefreshIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -271,7 +278,7 @@ export default function JoinRequests() {
                 <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-4 py-6 text-xs font-medium text-[#475E7B] text-center">
                   {t('secJoin.loading')}
                 </p>
-              ) : requests.length === 0 ? (
+              ) : visibleRequests.length === 0 ? (
                 <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-4 py-6 text-xs font-medium text-[#475E7B] text-center">
                   {statusFilter === 'all'
                     ? t('secJoin.empty')
@@ -279,7 +286,7 @@ export default function JoinRequests() {
                 </p>
               ) : (
                 <ul className="flex flex-col gap-3">
-                  {requests.map((req) => {
+                  {visibleRequests.map((req) => {
                     const isSelf = req.userId === user?.id
                     const isBusy = actingId === req.id
                     return (

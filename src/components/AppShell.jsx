@@ -43,9 +43,11 @@ export default function AppShell({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  const fullName = String(user?.name || '').trim()
   const firstName = getFirstName(user?.name)
+  const greetingName = user?.role === 'secretary' ? fullName : firstName
   const displayTitle =
-    title || (firstName ? t('nav.greeting', { name: firstName }) : t('nav.greetingFallback'))
+    title || (greetingName ? t('nav.greeting', { name: greetingName }) : t('nav.greetingFallback'))
 
   const roleLabel = user?.role ? t(`role.${user.role}`) : ''
 

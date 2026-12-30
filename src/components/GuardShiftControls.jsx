@@ -392,7 +392,7 @@ export default function GuardShiftControls({
               disabled={collabLoading}
               aria-label={t('common.refresh')}
               title={t('common.refresh')}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#CFE0F0] bg-white text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[#0C6BA3] bg-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-50"
             >
               <RefreshIcon className={`w-4 h-4 ${collabLoading ? 'animate-spin' : ''}`} />
             </button>

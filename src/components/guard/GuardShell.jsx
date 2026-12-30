@@ -4,9 +4,8 @@ import { useLanguage } from '../../context/languageHelpers.js'
 import {
   ClipboardIcon,
   ClockIcon,
-  MicNavIcon,
+  HomeIcon,
   RefreshIcon,
-  SwapIcon,
   UsersIcon,
 } from '../AppIcons.jsx'
 import AppShell from '../AppShell.jsx'
@@ -67,18 +66,15 @@ export default function GuardShell({
       navigate('/guard/visitor')
     } else if (target === 'live') {
       navigate('/guard', { state: { view: 'live' } })
-    } else if (target === 'swap') {
-      navigate('/guard', { state: { view: 'swap' } })
     } else {
       navigate('/guard', { state: { view: 'home' } })
     }
   }
 
   const navItems = [
-    { id: 'home', label: t('nav.guard.home'), icon: MicNavIcon },
+    { id: 'home', label: t('nav.guard.home'), icon: HomeIcon },
     { id: 'saved', label: t('nav.guard.saved'), icon: UsersIcon },
     { id: 'live', label: t('nav.guard.live'), icon: ClipboardIcon },
-    { id: 'swap', label: t('nav.guard.swap'), icon: SwapIcon },
   ]
 
   const headerRight = (
@@ -114,10 +110,10 @@ export default function GuardShell({
             disabled={refreshing}
             aria-label={t('nav.refreshShiftStatus')}
             title={t('nav.refreshShiftStatus')}
-            className="shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#EBF3FA] border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#DCEBFA] active:scale-95 transition focus-ring disabled:opacity-60"
+            className="shrink-0 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-60"
           >
             {justRefreshed ? (
-              <span className="text-xs font-bold text-[#065F46]">✓</span>
+              <span className="text-xs font-bold text-white">✓</span>
             ) : (
               <RefreshIcon className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             )}

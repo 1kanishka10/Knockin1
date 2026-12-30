@@ -62,7 +62,13 @@ export default function ShareSocietyCode({
           <h2 className="text-sm font-bold text-[#0B1F3A]">{t('share.title')}</h2>
           <p className="mt-0.5 text-xs text-[#475E7B] leading-relaxed">{t('share.desc')}</p>
         </div>
-        <span className="shrink-0 rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] px-3 py-1.5 text-sm font-bold tracking-[0.12em] text-[#0B1F3A] tabular-nums">
+        <span
+          className="shrink-0 rounded-xl border border-[#F5B700] px-3.5 py-1.5 text-sm font-extrabold tracking-[0.14em] text-[#0B1F3A] tabular-nums"
+          style={{
+            background: 'linear-gradient(135deg, #FFE566 0%, #FFC928 100%)',
+            boxShadow: '0 0 14px rgba(255, 201, 40, 0.55), 0 2px 6px rgba(11, 31, 58, 0.12)',
+          }}
+        >
           {societyCode}
         </span>
       </div>

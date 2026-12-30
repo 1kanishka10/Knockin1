@@ -339,7 +339,7 @@ export default function ResidentHome() {
             title={alertsHealthy ? t('rh.refreshSub') : t('rh.enableNotifications')}
             className={
               alertsHealthy
-                ? 'self-end inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#EBF3FA] border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#DCEBFA] transition focus-ring disabled:opacity-50'
+                ? 'self-end inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] transition focus-ring disabled:opacity-50'
                 : 'min-h-10 w-full rounded-xl bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#153055] transition focus-ring disabled:opacity-50'
             }
           >
@@ -484,7 +484,7 @@ export default function ResidentHome() {
                   disabled={refreshing}
                   aria-label={t('common.refresh')}
                   title={t('common.refresh')}
-                  className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#EBF3FA] active:scale-95 transition focus-ring disabled:opacity-50"
+                  className="shrink-0 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-95 transition focus-ring disabled:opacity-50"
                 >
                   <RefreshIcon className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
                 </button>
