@@ -47,7 +47,7 @@ import {
 } from '../../utils/speech.js'
 import { isReturnVisit } from '../../utils/visitorStatus.js'
 
-const SILENCE_AUTO_STOP_MS = 1800
+const SILENCE_AUTO_STOP_MS = 3500
 const MAX_AUDIO_RECORD_MS = 20000
 
 function getVisitorShieldVariant(visitor) {
@@ -384,20 +384,23 @@ export default function GuardHome() {
       maxRecordTimerRef.current = null
     }
     if (mediaRecorderRef.current) {
+      const recorder = mediaRecorderRef.current
       abortAudioRef.current = Boolean(abort)
-      try {
-        if (mediaRecorderRef.current.state !== 'inactive') {
-          mediaRecorderRef.current.stop()
+      const isActive = recorder.state !== 'inactive'
+      if (isActive) {
+        try {
+          recorder.stop()
+        } catch {
+          // Ignore stop/abort errors.
         }
-      } catch {
-        // Ignore stop/abort errors.
       }
-      if (abort) {
+      if (abort || !isActive) {
         mediaRecorderRef.current = null
         if (mediaStreamRef.current) {
           mediaStreamRef.current.getTracks().forEach((track) => track.stop())
           mediaStreamRef.current = null
         }
+        setListening(false)
       }
     }
     if (recognitionRef.current) {
@@ -520,10 +523,18 @@ export default function GuardHome() {
     if (resolvedTranscript) setTranscript(resolvedTranscript)
 
     const current = draftRef.current
+    const parsedPhone = result.phone ? sanitizePhoneDigits(result.phone) : ''
+    const currentPhone = sanitizePhoneDigits(current.phone)
+    const nextPhone =
+      parsedPhone.length === 10
+        ? parsedPhone
+        : currentPhone.length === 10
+          ? currentPhone
+          : parsedPhone || currentPhone
     const nextDraft = {
       name: result.name || current.name,
       nameHi: result.name ? result.nameHi || null : current.nameHi,
-      phone: result.phone ? sanitizePhoneDigits(result.phone) || current.phone : current.phone,
+      phone: nextPhone,
       occupation: result.occupation || current.occupation,
       occupationHi: result.occupation ? result.occupationHi || null : current.occupationHi,
       visitType:
@@ -657,6 +668,23 @@ export default function GuardHome() {
       }
     }
 
+    recorder.onerror = () => {
+      if (maxRecordTimerRef.current) {
+        clearTimeout(maxRecordTimerRef.current)
+        maxRecordTimerRef.current = null
+      }
+      mediaRecorderRef.current = null
+      audioChunksRef.current = []
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+      }
+      if (!mountedRef.current) return
+      setListening(false)
+      setStatusMessage('')
+      setVoiceError({ fallback: 'gl.errMicStart' })
+    }
+
     recorder.onstop = () => {
       const resolvedMime = recorder.mimeType || mimeType || 'audio/mp4'
       const chunks = audioChunksRef.current
@@ -682,7 +710,7 @@ export default function GuardHome() {
 
     mediaRecorderRef.current = recorder
     try {
-      recorder.start()
+      recorder.start(250)
       setListening(true)
       setStatusMessage(t('gh.listeningTapStop'))
       maxRecordTimerRef.current = setTimeout(() => {
@@ -1336,7 +1364,13 @@ export default function GuardHome() {
 
             <button
               type="button"
-              onClick={() => checkAndAdvance()}
+              onClick={() => {
+                if (listening) {
+                  stopHomeRecognition({ abort: false })
+                  return
+                }
+                checkAndAdvance()
+              }}
               disabled={!userIsOnShift || parsing}
               className="shrink-0 w-[64px] h-[64px] rounded-full bg-[#065F46] text-white font-bold text-sm shadow-sm hover:bg-[#047857] active:scale-95 transition focus-ring disabled:opacity-45"
             >
