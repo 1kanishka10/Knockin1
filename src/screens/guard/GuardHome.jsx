@@ -11,9 +11,7 @@ import {
   detectSpeakerLanguage,
   formatDestinationShort,
   getMissingVisitorFields,
-  isCurrentlyOnShift,
   matchVisitorByPhone,
-  translateOccupation,
 } from '../../components/guard/guardHelpers.js'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -58,7 +56,7 @@ export default function GuardHome() {
   const navigate = useNavigate()
   const location = useLocation()
   const { user, refreshUser } = useAuth()
-  const { t, trErr } = useLanguage()
+  const { lang, t, trErr } = useLanguage()
 
   const userIsApprovedGuard = user?.role === 'guard' && user?.membershipStatus === 'approved'
   const userIsOnShift = Boolean(user?.isOnShift)
@@ -72,10 +70,6 @@ export default function GuardHome() {
 
   // Shifts
   const [shifts, setShifts] = useState([])
-  const [shiftsLoading, setShiftsLoading] = useState(true)
-  const [shiftsError, setShiftsError] = useState(null)
-
-  const computedOnShift = isCurrentlyOnShift(shifts, user?.isOnShift)
 
   // Live visits
   const [visits, setVisits] = useState([])
@@ -195,17 +189,11 @@ export default function GuardHome() {
   }, [otpResendCooldown])
 
   const loadShifts = useCallback(async () => {
-    setShiftsLoading(true)
-    setShiftsError(null)
     try {
       const result = await getMyGuardShifts()
       if (mountedRef.current) setShifts(result.shifts || [])
-    } catch (err) {
-      if (mountedRef.current) {
-        setShiftsError({ raw: err?.message, fallback: 'gl.errLoadShifts' })
-      }
-    } finally {
-      if (mountedRef.current) setShiftsLoading(false)
+    } catch {
+      // Shift loading error is non-blocking; off-shift banner reflects server state.
     }
   }, [])
 
@@ -215,21 +203,15 @@ export default function GuardHome() {
       .then((result) => {
         if (!cancelled) {
           setShifts(result.shifts || [])
-          setShiftsError(null)
         }
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setShiftsError({ raw: err?.message, fallback: 'gl.errLoadShifts' })
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setShiftsLoading(false)
+      .catch(() => {
+        // Ignore non-blocking shift fetch error.
       })
     return () => {
       cancelled = true
     }
-  }, [trErr])
+  }, [])
 
   const autoMarkEligibleVisits = useCallback(
     async (rows) => {
@@ -286,7 +268,7 @@ export default function GuardHome() {
         if (mountedRef.current && !silent) setVisitsLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId, trErr, autoMarkEligibleVisits],
+    [userIsApprovedGuard, userSocietyId, autoMarkEligibleVisits],
   )
 
   useEffect(() => {
@@ -334,7 +316,7 @@ export default function GuardHome() {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus)
       subscription.unsubscribe()
     }
-  }, [userIsApprovedGuard, userSocietyId, loadVisits, trErr, autoMarkEligibleVisits])
+  }, [userIsApprovedGuard, userSocietyId, loadVisits, autoMarkEligibleVisits])
 
   const loadSavedVisitors = useCallback(
     async (queryText = '') => {
@@ -352,7 +334,7 @@ export default function GuardHome() {
         if (mountedRef.current) setSavedLoading(false)
       }
     },
-    [userIsApprovedGuard, userSocietyId, trErr],
+    [userIsApprovedGuard, userSocietyId],
   )
 
   useEffect(() => {
@@ -364,7 +346,6 @@ export default function GuardHome() {
   }, [view, savedSearch, userIsApprovedGuard, userSocietyId, loadSavedVisitors])
 
   const handleRefreshAll = useCallback(async () => {
-    setShiftsError(null)
     await refreshUser()
     await loadShifts()
     await loadVisits({ silent: true })

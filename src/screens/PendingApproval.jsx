@@ -98,7 +98,7 @@ export default function PendingApproval() {
             disabled={refreshing || cancelling}
             aria-label={t('pa.refreshStatus')}
             title={t('pa.refreshStatus')}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#EBF3FA] border border-[#CFE0F0] text-[#0B1F3A] hover:bg-[#DCEBFA] active:scale-[0.97] transition focus-ring disabled:opacity-50"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0C6BA3] border border-[#0C6BA3] text-white hover:bg-[#095885] active:scale-[0.97] transition focus-ring disabled:opacity-50"
           >
             <RefreshIcon className={`w-5 h-5 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
