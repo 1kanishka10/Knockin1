@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import GuardShell from '../../components/guard/GuardShell.jsx'
-import { formatShortDateTime, translateOccupation } from '../../components/guard/guardHelpers.js'
+import { formatShortDateTime } from '../../components/guard/guardHelpers.js'
 import { GuardShieldIcon, PendingStatusBadge, PhoneGlyph } from '../../components/guard/GuardIcons.jsx'
 import VisitorPhoto from '../../components/VisitorPhoto.jsx'
 import { useAuth } from '../../context/authHelpers.js'
@@ -30,7 +30,6 @@ function getShieldVariant(visitor) {
 export default function VisitorProfile() {
   const { visitorId } = useParams()
   const navigate = useNavigate()
-  const location = useLocation()
   const { user, refreshUser } = useAuth()
   const { lang, t, trErr } = useLanguage()
 
@@ -122,7 +121,7 @@ export default function VisitorProfile() {
     } finally {
       setProfileLoading(false)
     }
-  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
+  }, [isApprovedGuard, isOnShift, visitorId])
 
   useEffect(() => {
     if (!isApprovedGuard || visitorId || !societyId) return undefined
@@ -189,7 +188,7 @@ export default function VisitorProfile() {
     return () => {
       cancelled = true
     }
-  }, [isApprovedGuard, isOnShift, visitorId, t, trErr])
+  }, [isApprovedGuard, isOnShift, visitorId])
 
   async function handleReturnIn() {
     if (!visitor || !societyId) return

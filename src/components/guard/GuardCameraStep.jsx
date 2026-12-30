@@ -122,7 +122,7 @@ export default function GuardCameraStep({
         setCameraError({ raw: '', fallback: getCameraErrorKey(err) })
       }
     }
-  }, [facingMode, stopCamera, t, trErr])
+  }, [facingMode, stopCamera])
 
   useEffect(() => {
     mountedRef.current = true

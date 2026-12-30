@@ -74,8 +74,11 @@ export async function uploadMemberPhoto({ file }) {
  * }>}
  */
 export async function getSignedPhotoUrl({ path, expiresInSeconds = 3600 }) {
-  const client = requireSupabase()
   if (!path) return { url: null }
+  if (typeof path === 'string' && path.startsWith('/demo-avatars/')) {
+    return { url: path }
+  }
+  const client = requireSupabase()
 
   const { data, error } = await client.storage
     .from('photos')

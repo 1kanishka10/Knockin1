@@ -29,6 +29,7 @@ declare
 
   v_society_id uuid;
   v_h_a101 uuid;
+  v_h_a102 uuid;
   v_h_a202 uuid;
   v_h_b301 uuid;
 
@@ -66,19 +67,19 @@ begin
       array_to_string(v_missing, ', ');
   end if;
 
-  -- Ensure clearly fake profiles exist and have readable names.
+  -- Ensure clearly fake profiles exist and have readable names and static demo photos.
   insert into public.profiles (id, name, phone, photo_path)
   values
-    (v_sec_uid, 'Meera Sharma (Demo Secretary)', '+919000000001', 'members/' || v_sec_uid || '/demo-avatar.jpg'),
-    (v_g1_uid,  'Rajesh Kumar (Demo Guard)',     '+919000000002', 'members/' || v_g1_uid  || '/demo-avatar.jpg'),
-    (v_g2_uid,  'Suresh Yadav (Demo Guard)',     '+919000000003', 'members/' || v_g2_uid  || '/demo-avatar.jpg'),
-    (v_g3_uid,  'Vikram Singh (Demo Guard)',     '+919000000004', 'members/' || v_g3_uid  || '/demo-avatar.jpg'),
-    (v_r1_uid,  'Ananya Verma (Demo Resident)',  '+919000000005', 'members/' || v_r1_uid  || '/demo-avatar.jpg'),
-    (v_r2_uid,  'Rohan Kulkarni (Demo Resident)','+919000000006', 'members/' || v_r2_uid  || '/demo-avatar.jpg'),
-    (v_r3_uid,  'Priya Nair (Demo Resident)',    '+919000000007', 'members/' || v_r3_uid  || '/demo-avatar.jpg')
+    (v_sec_uid, 'Meera Sharma (Demo Secretary)', '+919000000001', '/demo-avatars/secretary-meera.jpg'),
+    (v_g1_uid,  'Rajesh Kumar (Demo Guard)',     '+919000000002', '/demo-avatars/guard-rajesh.jpg'),
+    (v_g2_uid,  'Suresh Yadav (Demo Guard)',     '+919000000003', '/demo-avatars/guard-suresh.jpg'),
+    (v_g3_uid,  'Vikram Singh (Demo Guard)',     '+919000000004', '/demo-avatars/guard-vikram.jpg'),
+    (v_r1_uid,  'Ananya Verma (Demo Resident)',  '+919000000005', '/demo-avatars/resident-ananya.jpg'),
+    (v_r2_uid,  'Rohan Kulkarni (Demo Resident)','+919000000006', '/demo-avatars/resident-rohan.jpg'),
+    (v_r3_uid,  'Priya Nair (Demo Resident)',    '+919000000007', '/demo-avatars/resident-priya.jpg')
   on conflict (id) do update
     set name = excluded.name,
-        photo_path = coalesce(public.profiles.photo_path, excluded.photo_path);
+        photo_path = excluded.photo_path;
 
   -- Create or fetch demo society (3 shifts/day default).
   insert into public.societies (name, code, address, total_flats, shifts_per_day, created_by)
@@ -86,20 +87,26 @@ begin
     'Demo Lotus Residency',
     'DEMO2026',
     '123 Fake Lane, Demo Nagar, Pune 411000',
-    3,
+    4,
     3,
     v_sec_uid
   )
   on conflict (code) do update
     set name = excluded.name,
+        total_flats = 4,
         shifts_per_day = 3
   returning id into v_society_id;
 
-  -- Create 3 demo flats.
+  -- Create 4 demo flats.
   insert into public.houses (society_id, block, flat)
   values (v_society_id, 'A', '101')
   on conflict (society_id, block, flat) do update set flat = excluded.flat
   returning id into v_h_a101;
+
+  insert into public.houses (society_id, block, flat)
+  values (v_society_id, 'A', '102')
+  on conflict (society_id, block, flat) do update set flat = excluded.flat
+  returning id into v_h_a102;
 
   insert into public.houses (society_id, block, flat)
   values (v_society_id, 'A', '202')
@@ -111,14 +118,14 @@ begin
   on conflict (society_id, block, flat) do update set flat = excluded.flat
   returning id into v_h_b301;
 
-  -- Memberships: 1 secretary, 3 guards (no flat), 3 residents (1 per flat).
+  -- Memberships: 1 secretary (A-101), 3 guards (no flat), 3 residents (A-102, A-202, B-301).
   insert into public.memberships (society_id, user_id, role, house_id, residents_count, status, responded_by, responded_at, note)
   values
     (v_society_id, v_sec_uid, 'secretary', v_h_a101, 2,    'approved', v_sec_uid, now(), 'Demo secretary'),
     (v_society_id, v_g1_uid,  'guard',     null,     null, 'approved', v_sec_uid, now(), 'Demo morning guard'),
     (v_society_id, v_g2_uid,  'guard',     null,     null, 'approved', v_sec_uid, now(), 'Demo evening guard'),
     (v_society_id, v_g3_uid,  'guard',     null,     null, 'approved', v_sec_uid, now(), 'Demo night guard'),
-    (v_society_id, v_r1_uid,  'resident',  v_h_a101, 3,    'approved', v_sec_uid, now(), 'Demo resident A-101'),
+    (v_society_id, v_r1_uid,  'resident',  v_h_a102, 3,    'approved', v_sec_uid, now(), 'Demo resident A-102'),
     (v_society_id, v_r2_uid,  'resident',  v_h_a202, 2,    'approved', v_sec_uid, now(), 'Demo resident A-202'),
     (v_society_id, v_r3_uid,  'resident',  v_h_b301, 4,    'approved', v_sec_uid, now(), 'Demo resident B-301')
   on conflict (user_id, society_id) do update
@@ -308,5 +315,5 @@ begin
     end;
   end if;
 
-  raise notice 'Demo Lotus Residency (DEMO2026) ready: 1 secretary, 3 guards (morning/evening/night), 3 flats (A-101, A-202, B-301), 3 residents, 11 demo visitors.';
+  raise notice 'Demo Lotus Residency (DEMO2026) ready: 1 secretary (A-101), 3 guards (morning/evening/night), 4 flats (A-101, A-102, A-202, B-301), 3 residents (A-102, A-202, B-301), 11 demo visitors.';
 end $$;

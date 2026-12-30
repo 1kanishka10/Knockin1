@@ -66,30 +66,27 @@ Knockin replaces the paper register with an installable mobile PWA designed for 
 
 ## 3. How a Visit Works
 
-### A. First-Time Flat Visit (`visit_type = 'houses'`)
-1. Guard taps **Home** → mic (or enters manually) and provides **name**, **10-digit phone**, **occupation/purpose**, and **flat number(s)**.
-2. `/api/parse-voice` extracts Roman-script fields (plus Hindi read-back hints) and verifies the caller is an on-shift guard.
-3. App checks saved visitors by phone. If no match is found, guard captures a **live camera photo**.
-4. Guard reviews/edits details on the **Visitor Details** step (optional **Read Aloud**).
-5. On the **OTP Verification** step, the guard sends a real 6-digit SMS OTP (`/api/send-visitor-otp`):
-   - **Verify & Send Request** marks `visitors.otp_verified = true` via `/api/verify-visitor-otp`.
-   - **Send Without OTP (Unverified)** skips OTP verification and still creates the request for flat approval.
-6. App uploads the photo to `photos/visitors/<society_id>/...` (`upsert: false`), saves the `visitors` row, creates the `visits` + `visit_houses` rows, and triggers `/api/send-push` to notify approved residents of the target flat(s).
-7. Residents see the visit in real time (and via push notification) and tap **Accept**, **Decline**, or **Wasn't Expecting This**.
-8. Once **at least one** target flat approves, the visit can be marked **In** (the app auto-marks eligible waiting visits **In** while the guard is on shift; the database trigger enforces `waiting → in → out` and sets server `now()` timestamps).
+### A. First-Time Flat Visit
+1. Guard taps **Home** → mic (or enters details manually) and provides the visitor's **name**, **10-digit phone**, **purpose**, and **flat number(s)**.
+2. The app extracts the details automatically from voice and confirms the guard is currently on shift.
+3. If the phone number matches a saved visitor, the guard confirms it; otherwise, the guard takes a **live camera photo**.
+4. Guard reviews or edits the details on the **Visitor Details** step (with optional **Read Aloud**).
+5. On the **OTP Verification** step, the guard can verify the visitor's phone with a real **6-digit SMS OTP**, or skip OTP and still send the request for approval.
+6. The photo and visit request are saved, and the target flat(s) receive an instant notification.
+7. Residents tap **Accept**, **Decline**, or **Wasn't Expecting This**.
+8. Once **at least one** target flat approves, the visitor is marked **In** (automatically while the guard is on shift).
 9. When the visitor leaves, the guard taps **Mark Out**.
 
 ### B. Return Visit (Already Verified Flat)
-1. When a resident taps **Accept** on a flat visit, the database RPC `respond_to_visit` automatically writes a row in `visitor_house_verifications` for `(visitor_id, house_id)`.
-2. On a future visit by the same saved visitor to that verified flat, the `BEFORE INSERT` trigger `auto_approve_verified_visit_house` automatically sets `visit_houses.status = 'approved'` with note `"Auto-approved (verified visitor)"`.
-3. No approval wait is required — the guard can immediately mark the visitor **In** (and auto mark-in runs on shift), and `/api/send-push` notifies the verified flat residents with `event: 'return_in'` (and `event: 'return_out'` on exit), including a signed photo URL.
-4. If a resident later taps **Decline** or **Wasn't Expecting This**, or if the visitor's `name`, `phone`, or `photo_url` is modified, the database automatically deletes the verification record so the visitor must be re-approved.
+1. When a resident taps **Accept** on a flat visit, that visitor is remembered as approved for that flat.
+2. On future visits to the same flat, the visitor is approved automatically without waiting.
+3. The visitor can be marked **In** immediately (and residents get an **In** / **Out** notification with the visitor's photo).
+4. If a resident later taps **Decline** or **Wasn't Expecting This** — or if the visitor's name, phone, or photo changes — the saved approval is cleared and the visitor must be approved again.
 
-### C. General / Common-Area Visit (`visit_type = 'general'`)
-1. Guard specifies a common-area purpose (e.g., water tanker, sweeper, garbage collector, mandir, office, clubhouse, garden) with **General** as the destination.
-2. **OTP verification is mandatory** — the database trigger `enforce_visit_gate_transition` rejects marking a `general` visit **In** unless `visitors.otp_verified = true`.
-3. No `visit_houses` rows are created (enforced by database trigger) and no flat push notifications are sent.
-4. Once OTP is verified and the visit is created, the app auto-marks it **In** immediately; approved residents can view general visitors in their 7-day feed labeled `General`.
+### C. General / Common-Area Visit
+- Choose **General** for common-area visits (e.g., water tanker, sweeper, garbage collector, mandir, office, clubhouse, garden).
+- **SMS OTP verification is mandatory** before entry.
+- After verification, the visit is marked **In** immediately and appears in residents' feeds labeled `General`.
 
 ---
 
@@ -252,7 +249,6 @@ Knockin1/
 │   │   │                         # GuardLiveVisitsStep, GuardIcons, guardHelpers
 │   │   ├── AppIcons.jsx          # Shared SVG icons (panel MenuIcon, HomeIcon, blue-btn RefreshIcon, etc.)
 │   │   ├── AppShell.jsx          # Unified top bar, slide-out drawer, language & sign-out footer
-│   │   ├── GuardShiftControls.jsx# Existing self-service/swap component (not mounted in Guard UI)
 │   │   ├── LanguageToggle.jsx    # EN / हिं switcher
 │   │   ├── LiveCamera.jsx        # Reusable live camera capture component
 │   │   ├── LoginCard.jsx         # Phone OTP auth form
@@ -275,7 +271,6 @@ Knockin1/
 │   └── sw.js                     # Custom Workbox + Web Push service worker
 ├── supabase/                     # schema.sql + migrations 002–014 (including 011_demo_seed.sql)
 ├── .env.example                  # Environment variable template
-├── CONTRACT.md                   # Original project contract (some entries superseded by code)
 ├── package.json                  # Dependencies & npm scripts
 ├── vercel.json                   # SPA rewrite & daily cleanup cron schedule
 └── vite.config.js                # Vite, Tailwind, PWA, and local /api/* dev middleware
@@ -351,11 +346,9 @@ Before running `011_demo_seed.sql`, add these test numbers in **Supabase Dashboa
 | Guard 1 | Rajesh Kumar (Demo Guard) | `+919000000002` | `123456` | Morning (`06:00–14:00` IST) |
 | Guard 2 | Suresh Yadav (Demo Guard) | `+919000000003` | `123456` | Evening (`14:00–22:00` IST) |
 | Guard 3 | Vikram Singh (Demo Guard) | `+919000000004` | `123456` | Night (`22:00–06:00` IST) |
-| Resident 1 | Ananya Verma (Demo Resident) | `+919000000005` | `123456` | Flat `A-101` |
+| Resident 1 | Ananya Verma (Demo Resident) | `+919000000005` | `123456` | Flat `A-102` |
 | Resident 2 | Rohan Kulkarni (Demo Resident) | `+919000000006` | `123456` | Flat `A-202` |
 | Resident 3 | Priya Nair (Demo Resident) | `+919000000007` | `123456` | Flat `B-301` |
-
-*(The seed also populates 11 fake demo visitors and sample visits across all 3 flats and general common-area categories.)*
 
 ---
 
@@ -363,10 +356,5 @@ Before running `011_demo_seed.sql`, add these test numbers in **Supabase Dashboa
 
 - **Browser speech support:** Voice recognition (`SpeechRecognition` / `webkitSpeechRecognition`) and read-aloud (`speechSynthesis`) depend on browser support (targeted primarily at Android Chrome). Unsupported browsers fall back to manual form entry.
 - **SMS gateway dependency:** Real SMS OTP delivery requires configuring Supabase's **Send SMS Hook** and at least one SMS provider (`textbee`, `2factor`, `fast2sms`, or `twilio`). Note that free Android-SIM gateways (like TextBee) depend on the host phone staying online.
-- **Resident 7-day history window:** Residents can view visits and visitor photos from only the last **7 days** (enforced by Postgres RLS and storage helper functions).
 - **Web Push requirements:** Push notifications require HTTPS, user permission, and browser PushManager support (not supported in all desktop/iOS web views).
 - **Gemini availability & rate limits:** Voice parsing depends on Google Gemini API availability and quota; when rate-limited or unreachable, guards must retry or enter details manually.
-- **Legacy code present in repo:** `src/components/GuardShiftControls.jsx` and backend cover/swap RPCs (`009_guard_self_service.sql`) still exist in the repository even though "Cover or Swap Shift" was removed from the Guard UI. `CONTRACT.md` also reflects an earlier milestone and is superseded by the code where they differ.
-- **Existing lint warnings/errors:** `npm run lint` reports pre-existing issues such as `lang` missing from destructuring in `GuardHome.jsx`'s `handleReadAloud`, unused variables (`translateOccupation`, `shiftsLoading`, `shiftsError`, `computedOnShift`, `location`), and React Hook exhaustive-deps warnings.
-- **Retention cleanup scope:** Automatic cleanup deletes visitor rows and `visitors/` storage photos after 1 year of inactivity, skipping anyone currently marked `in`; `members/` selfies are not removed by retention cleanup.
-- **Refresh button exception:** `PendingApproval.jsx` still uses the light-blue refresh button style rather than the blue-with-white-icon refresh button used inside the authenticated Secretary, Guard, and Resident screens.
