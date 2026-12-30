@@ -383,3 +383,13 @@ Team Axioms built Knockin together, with each member taking ownership of a disti
 
 ### Shared Responsibilities
 Problem discovery, visitor workflow design, peer code reviews, and preparation of the final submission.
+
+---
+
+## AI Usage
+
+Knockin uses **Google Gemini** (`gemini-3.5-flash-lite`, with `gemini-3.1-flash-lite` as an automatic fallback) inside the server-side `/api/parse-voice` endpoint to power its voice-first gate entry workflow. When an on-shift guard speaks a visitor's details in **Hindi, Hinglish, or English**, the browser's Web Speech API captures the raw transcript (or `MediaRecorder` captures audio directly on iOS Safari, iOS Chrome, and Home Screen PWAs) and sends it to Gemini, which extracts structured Roman-script fields — **visitor name, 10-digit phone number, occupation/purpose, and destination** (specific block/flat numbers or a General visit) — without inventing any missing details. The parser also normalizes phone numbers and flat identifiers and includes Devanagari text strictly for spoken Hindi read-back via `SpeechSynthesis`, so guards can quickly confirm entries hands-free while all API keys remain securely on the server and access is restricted to authenticated, on-shift guards.
+
+### AI Tools Used in Development
+
+During development, **Google Antigravity** (powered by **Gemini**) was used as an AI coding assistant to help design and unify the mobile-first UI, build the connected splash-to-login transition, complete English/Hindi translations, implement serverless OTP verification and custom guard shift migrations, add cross-browser iOS voice/PWA support, and audit the application flow for navigation gaps and edge cases. All generated code, database migrations, and features were reviewed, tested, and verified locally with ESLint and Vite production builds before pushing to GitHub.
