@@ -347,7 +347,7 @@ Before running `011_demo_seed.sql`, add these test numbers in **Supabase Dashboa
 | Guard 1 | Rajesh Kumar (Demo Guard) | `+919000000002` | `123456` | Morning (`06:00–14:00` IST) |
 | Guard 2 | Suresh Yadav (Demo Guard) | `+919000000003` | `123456` | Evening (`14:00–22:00` IST) |
 | Guard 3 | Vikram Singh (Demo Guard) | `+919000000004` | `123456` | Night (`22:00–06:00` IST) |
-| Resident 1 | Ananya Verma (Demo Resident) | `+919000000005` | `123456` | Flat `A-101` |
+| Resident 1 | Ananya Verma (Demo Resident) | `+919000000005` | `123456` | Flat `A-102` |
 | Resident 2 | Rohan Kulkarni (Demo Resident) | `+919000000006` | `123456` | Flat `A-202` |
 | Resident 3 | Priya Nair (Demo Resident) | `+919000000007` | `123456` | Flat `B-301` |
 
