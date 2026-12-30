@@ -269,7 +269,7 @@ Knockin1/
 │   ├── App.jsx                   # Router & role-guarded route definitions
 │   ├── main.jsx                  # React entry point
 │   └── sw.js                     # Custom Workbox + Web Push service worker
-├── supabase/                     # schema.sql + migrations 002–014 (including 011_demo_seed.sql)
+├── supabase/                     # schema.sql + migrations 002–015 (including 011_demo_seed.sql)
 ├── .env.example                  # Environment variable template
 ├── package.json                  # Dependencies & npm scripts
 ├── vercel.json                   # SPA rewrite & daily cleanup cron schedule
@@ -324,6 +324,7 @@ In Supabase SQL Editor, execute these files sequentially, and create a **private
 12. `supabase/012_visitor_otp.sql`
 13. `supabase/013_custom_guard_shift.sql`
 14. `supabase/014_navigation_and_member_mgmt.sql`
+15. `supabase/015_allow_remove_guard_with_visits.sql`
 
 ### 4. Run & Build
 ```bash

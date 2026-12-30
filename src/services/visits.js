@@ -159,7 +159,7 @@ async function hydrateVisits(client, visitRows, { houseId = null, includeGeneral
       visitType: v.visit_type,
       houses: v.visit_type === 'general' ? [] : housesByVisit.get(v.id) || [],
       gateStatus: v.gate_status,
-      createdByGuardId: v.created_by_guard_id,
+      createdByGuardId: v.created_by_guard_id ?? null,
       createdAt: v.created_at,
       inAt: v.in_at ?? null,
       outAt: v.out_at ?? null,

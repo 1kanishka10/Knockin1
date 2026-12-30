@@ -149,93 +149,115 @@ begin
     (v_society_id, v_g2_uid, 'Main Gate', '14:00:00'::time, '22:00:00'::time, true, v_sec_uid, 'Demo evening shift'),
     (v_society_id, v_g3_uid, 'Main Gate', '22:00:00'::time, '06:00:00'::time, true, v_sec_uid, 'Demo night shift');
 
-  -- Helper: insert demo visitors once per society + fake phone.
+  -- Helper: insert demo visitors once per society + fake phone (and refresh demo photo_url on re-run).
   -- 1. Maid (repeat, verified, OTP verified)
   select id into v_vis_maid from public.visitors where society_id = v_society_id and phone = '9800000101' limit 1;
   if v_vis_maid is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Sunita Devi (Demo)', '9800000101', 'Maid', 'Maid', 'visitors/' || v_society_id || '/demo-maid-sunita.jpg', true, true, now() - interval '10 days', v_g1_uid, v_g1_uid)
+    values (v_society_id, 'Sunita Devi (Demo)', '9800000101', 'Maid', 'Maid', '/demo-avatars/visitor-sunita.jpg', true, true, now() - interval '10 days', v_g1_uid, v_g1_uid)
     returning id into v_vis_maid;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-sunita.jpg' where id = v_vis_maid;
   end if;
 
   -- 2. New maid (not yet verified)
   select id into v_vis_new_maid from public.visitors where society_id = v_society_id and phone = '9800000102' limit 1;
   if v_vis_new_maid is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, created_by)
-    values (v_society_id, 'Kavita Bai (Demo)', '9800000102', 'New Maid', 'New Maid', 'visitors/' || v_society_id || '/demo-new-maid-kavita.jpg', false, false, v_g1_uid)
+    values (v_society_id, 'Kavita Bai (Demo)', '9800000102', 'New Maid', 'New Maid', '/demo-avatars/visitor-kavita.jpg', false, false, v_g1_uid)
     returning id into v_vis_new_maid;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-kavita.jpg' where id = v_vis_new_maid;
   end if;
 
   -- 3. Delivery (repeat, verified, OTP verified)
   select id into v_vis_delivery from public.visitors where society_id = v_society_id and phone = '9800000103' limit 1;
   if v_vis_delivery is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, company, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Arjun Patel (Demo)', '9800000103', 'Delivery', 'Delivery', 'DemoExpress', 'visitors/' || v_society_id || '/demo-delivery-arjun.jpg', true, true, now() - interval '5 days', v_g2_uid, v_g2_uid)
+    values (v_society_id, 'Arjun Patel (Demo)', '9800000103', 'Delivery', 'Delivery', 'DemoExpress', '/demo-avatars/visitor-arjun.jpg', true, true, now() - interval '5 days', v_g2_uid, v_g2_uid)
     returning id into v_vis_delivery;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-arjun.jpg' where id = v_vis_delivery;
   end if;
 
   -- 4. Garbage collector (general, OTP verified)
   select id into v_vis_garbage from public.visitors where society_id = v_society_id and phone = '9800000104' limit 1;
   if v_vis_garbage is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Ramesh Lal (Demo)', '9800000104', 'Garbage collector', 'Garbage collector', 'visitors/' || v_society_id || '/demo-garbage-ramesh.jpg', true, true, now() - interval '15 days', v_g1_uid, v_g1_uid)
+    values (v_society_id, 'Ramesh Lal (Demo)', '9800000104', 'Garbage collector', 'Garbage collector', '/demo-avatars/visitor-ramesh.jpg', true, true, now() - interval '15 days', v_g1_uid, v_g1_uid)
     returning id into v_vis_garbage;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-ramesh.jpg' where id = v_vis_garbage;
   end if;
 
   -- 5. Sweeper (general, OTP verified)
   select id into v_vis_sweeper from public.visitors where society_id = v_society_id and phone = '9800000105' limit 1;
   if v_vis_sweeper is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Geeta Devi (Demo)', '9800000105', 'Sweeper', 'Sweeper', 'visitors/' || v_society_id || '/demo-sweeper-geeta.jpg', true, true, now() - interval '12 days', v_g1_uid, v_g1_uid)
+    values (v_society_id, 'Geeta Devi (Demo)', '9800000105', 'Sweeper', 'Sweeper', '/demo-avatars/visitor-geeta.jpg', true, true, now() - interval '12 days', v_g1_uid, v_g1_uid)
     returning id into v_vis_sweeper;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-geeta.jpg' where id = v_vis_sweeper;
   end if;
 
   -- 6. Vegetable seller (general, OTP verified)
   select id into v_vis_veg from public.visitors where society_id = v_society_id and phone = '9800000106' limit 1;
   if v_vis_veg is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Mohan Gupta (Demo)', '9800000106', 'Vegetable seller', 'Vegetable seller', 'visitors/' || v_society_id || '/demo-veg-mohan.jpg', true, true, now() - interval '6 days', v_g1_uid, v_g1_uid)
+    values (v_society_id, 'Mohan Gupta (Demo)', '9800000106', 'Vegetable seller', 'Vegetable seller', '/demo-avatars/visitor-mohan.jpg', true, true, now() - interval '6 days', v_g1_uid, v_g1_uid)
     returning id into v_vis_veg;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-mohan.jpg' where id = v_vis_veg;
   end if;
 
   -- 7. Ironing person (repeat verified by residents, OTP pending -> "Resident verified")
   select id into v_vis_iron from public.visitors where society_id = v_society_id and phone = '9800000107' limit 1;
   if v_vis_iron is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, created_by)
-    values (v_society_id, 'Harish Tailor (Demo)', '9800000107', 'Ironing person', 'Ironing person', 'visitors/' || v_society_id || '/demo-iron-harish.jpg', true, false, v_g2_uid)
+    values (v_society_id, 'Harish Tailor (Demo)', '9800000107', 'Ironing person', 'Ironing person', '/demo-avatars/visitor-harish.jpg', true, false, v_g2_uid)
     returning id into v_vis_iron;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-harish.jpg' where id = v_vis_iron;
   end if;
 
   -- 8. Friend 1 (repeat verified for A-101)
   select id into v_vis_friend1 from public.visitors where society_id = v_society_id and phone = '9800000108' limit 1;
   if v_vis_friend1 is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, created_by)
-    values (v_society_id, 'Neha Joshi (Demo)', '9800000108', 'Friend', 'Friend', 'visitors/' || v_society_id || '/demo-friend-neha.jpg', true, false, v_g2_uid)
+    values (v_society_id, 'Neha Joshi (Demo)', '9800000108', 'Friend', 'Friend', '/demo-avatars/visitor-neha.jpg', true, false, v_g2_uid)
     returning id into v_vis_friend1;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-neha.jpg' where id = v_vis_friend1;
   end if;
 
   -- 9. Friend 2 (new / waiting for A-202)
   select id into v_vis_friend2 from public.visitors where society_id = v_society_id and phone = '9800000109' limit 1;
   if v_vis_friend2 is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, created_by)
-    values (v_society_id, 'Karan Malhotra (Demo)', '9800000109', 'Friend', 'Friend', 'visitors/' || v_society_id || '/demo-friend-karan.jpg', false, false, v_g2_uid)
+    values (v_society_id, 'Karan Malhotra (Demo)', '9800000109', 'Friend', 'Friend', '/demo-avatars/visitor-karan.jpg', false, false, v_g2_uid)
     returning id into v_vis_friend2;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-karan.jpg' where id = v_vis_friend2;
   end if;
 
   -- 10. Repeat visitor: Plumber (verified for B-301, OTP verified)
   select id into v_vis_plumber from public.visitors where society_id = v_society_id and phone = '9800000110' limit 1;
   if v_vis_plumber is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Deepak Sharma (Demo)', '9800000110', 'Plumber', 'Plumber', 'visitors/' || v_society_id || '/demo-plumber-deepak.jpg', true, true, now() - interval '8 days', v_g1_uid, v_g1_uid)
+    values (v_society_id, 'Deepak Sharma (Demo)', '9800000110', 'Plumber', 'Plumber', '/demo-avatars/visitor-deepak.jpg', true, true, now() - interval '8 days', v_g1_uid, v_g1_uid)
     returning id into v_vis_plumber;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-deepak.jpg' where id = v_vis_plumber;
   end if;
 
   -- 11. Repeat general visitor: Water tanker (OTP verified)
   select id into v_vis_tanker from public.visitors where society_id = v_society_id and phone = '9800000111' limit 1;
   if v_vis_tanker is null then
     insert into public.visitors (society_id, name, phone, occupation, purpose, vehicle_number, photo_url, is_frequent, otp_verified, otp_verified_at, otp_verified_by, created_by)
-    values (v_society_id, 'Santosh Kumar (Demo)', '9800000111', 'Water tanker', 'Water tanker', 'MH-12-DEMO-01', 'visitors/' || v_society_id || '/demo-tanker-santosh.jpg', true, true, now() - interval '4 days', v_g3_uid, v_g3_uid)
+    values (v_society_id, 'Santosh Kumar (Demo)', '9800000111', 'Water tanker', 'Water tanker', 'MH-12-DEMO-01', '/demo-avatars/visitor-santosh.jpg', true, true, now() - interval '4 days', v_g3_uid, v_g3_uid)
     returning id into v_vis_tanker;
+  else
+    update public.visitors set photo_url = '/demo-avatars/visitor-santosh.jpg' where id = v_vis_tanker;
   end if;
 
   -- Seed verifications for repeat visitors so return visits auto-approve.
