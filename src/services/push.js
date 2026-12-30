@@ -28,6 +28,27 @@ function arraysEqual(a, b) {
   return true
 }
 
+export function isIosDevice() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+}
+
+export function isStandaloneMode() {
+  if (typeof window === 'undefined') return false
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    window.navigator?.standalone === true
+  )
+}
+
+function detectDeviceLabel() {
+  if (isIosDevice()) {
+    return isStandaloneMode() ? 'iOS Home Screen PWA' : 'iOS Browser'
+  }
+  return 'Android Chrome'
+}
+
 export function isPushSupported() {
   return (
     typeof window !== 'undefined' &&
@@ -107,8 +128,13 @@ export async function savePushSubscription({
  * subscription using VITE_VAPID_PUBLIC_KEY, and save it to Supabase.
  * Must be called from a user gesture (button click) on Android Chrome.
  */
-export async function subscribeDeviceToPush({ userId, deviceLabel = 'Android Chrome' }) {
+export async function subscribeDeviceToPush({ userId, deviceLabel = detectDeviceLabel() }) {
   if (!isPushSupported()) {
+    if (isIosDevice() && !isStandaloneMode()) {
+      throw new Error(
+        'On iPhone/iPad, tap Share → Add to Home Screen, then open Knockin from your Home Screen to enable notifications.',
+      )
+    }
     throw new Error('Web Push notifications are not supported in this browser.')
   }
 

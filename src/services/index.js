@@ -49,6 +49,8 @@ export {
   subscribeToVisits,
 } from './visits.js'
 export {
+  isIosDevice,
+  isStandaloneMode,
   isPushSupported,
   savePushSubscription,
   subscribeDeviceToPush,

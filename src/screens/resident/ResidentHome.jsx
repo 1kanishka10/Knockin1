@@ -8,6 +8,8 @@ import { useLanguage } from '../../context/languageHelpers.js'
 import {
   getOnShiftGuards,
   listVisits,
+  isIosDevice,
+  isStandaloneMode,
   subscribeDeviceToPush,
   subscribeToVisits,
 } from '../../services/index.js'
@@ -318,7 +320,9 @@ export default function ResidentHome() {
 
       {!pushState.supported ? (
         <p className="rounded-xl bg-[#F8FBFE] border border-[#EBF3FA] px-3 py-2 text-xs text-[#475E7B]">
-          {t('rh.pushUnsupported')}
+          {isIosDevice() && !isStandaloneMode()
+            ? t('rh.pushIosInstallHint')
+            : t('rh.pushUnsupported')}
         </p>
       ) : pushState.permission === 'denied' ? (
         <p className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-xs font-medium text-[#991B1B]">
